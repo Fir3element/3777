@@ -1,8 +1,6 @@
 function selfIdle()
 	following = false
 	attacking = false
-
-	selfAttackCreature(0)
 	target = 0
 end
 
