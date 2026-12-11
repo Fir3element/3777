@@ -2048,7 +2048,9 @@ void ProtocolGame::sendGoods(const ShopInfoList& shop)
 	{
 		TRACK_MESSAGE(msg);
 		msg->put<char>(0x7B);
-		msg->put<uint32_t>((uint32_t)g_game.getMoney(player));
+		//the client reads the balance as a signed 32-bit number; it only shows it and
+		//greys out what the player cannot afford, the purchase checks the real amount
+		msg->put<uint32_t>((uint32_t)std::min(g_game.getMoney(player), (uint64_t)0x7FFFFFFF));
 
 		std::map<uint32_t, uint32_t> goodsMap;
 		if(shop.size() >= 5)
