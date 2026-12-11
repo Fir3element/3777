@@ -137,7 +137,7 @@ class ScriptEnviroment
 
 		uint32_t addThing(Thing* thing);
 		void insertThing(uint32_t uid, Thing* thing);
-		void removeThing(uint32_t uid);
+		void removeThing(uint32_t uid, Thing* thing);
 
 		static void addTempItem(ScriptEnviroment* env, Item* item);
 		static void removeTempItem(ScriptEnviroment* env, Item* item);

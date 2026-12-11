@@ -343,15 +343,16 @@ Player* ScriptEnviroment::getPlayerByUID(uint32_t uid)
 	return NULL;
 }
 
-void ScriptEnviroment::removeThing(uint32_t uid)
+void ScriptEnviroment::removeThing(uint32_t uid, Thing* thing)
 {
 	ThingMap::iterator it;
 	it = m_localMap.find(uid);
 	if(it != m_localMap.end())
 		m_localMap.erase(it);
 
+	//only the thing's own entry: the new item of a transform carries the same id
 	it = m_globalMap.find(uid);
-	if(it != m_globalMap.end())
+	if(it != m_globalMap.end() && it->second == thing)
 		m_globalMap.erase(it);
 }
 
@@ -3764,7 +3765,7 @@ int32_t LuaInterface::luaDoTransformItem(lua_State* L)
 
 	Item* newItem = g_game.transformItem(item, newId, count);
 	if(item->isRemoved())
-		env->removeThing(uid);
+		env->removeThing(uid, item);
 
 	if(newItem && newItem != item)
 		env->insertThing(uid, newItem);

@@ -2117,6 +2117,10 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 			return NULL;
 
 		newItem->copyAttributes(item);
+		//the unique id comes with the attributes: the old item's entry went with it
+		if(newItem->getUniqueId())
+			ScriptEnviroment::addUniqueThing(newItem);
+
 		if(internalAddItem(NULL, cylinder, newItem, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
 			return newItem;
 
