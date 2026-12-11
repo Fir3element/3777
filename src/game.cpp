@@ -503,7 +503,8 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 			}
 		}
 
-		cleanup();
+		//no cleanup() here: it would free things the running task (a script calling
+		//doRefreshMap()) may still hold; the next Game::cleanup() frees them, as elsewhere
 		TileItemVector list = (*it)->second.list;
 		for(ItemVector::reverse_iterator it = list.rbegin(); it != list.rend(); ++it)
 		{
