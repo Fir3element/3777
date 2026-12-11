@@ -224,8 +224,10 @@ void ScriptEnviroment::removeUniqueThing(Thing* thing)
 	if(!item || !item->getUniqueId())
 		return;
 
+	//two items can carry the same id, only the first is registered: the other one
+	//must not take its entry away
 	ThingMap::iterator it = m_globalMap.find(item->getUniqueId());
-	if(it != m_globalMap.end())
+	if(it != m_globalMap.end() && it->second == thing)
 		m_globalMap.erase(it);
 }
 
