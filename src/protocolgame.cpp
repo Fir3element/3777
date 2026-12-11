@@ -86,6 +86,33 @@ void ProtocolGame::deleteProtocolTask()
 	Protocol::deleteProtocolTask();
 }
 
+bool ProtocolGame::checkPlayerBanishment(Player* _player)
+{
+	Ban ban;
+	ban.value = _player->getGUID();
+	ban.param = PLAYERBAN_BANISHMENT;
+
+	ban.type = BAN_PLAYER;
+	if(!IOBan::getInstance()->getData(ban) || _player->hasFlag(PlayerFlag_CannotBeBanned))
+		return true;
+
+	bool deletion = ban.expires < 0;
+	std::string name_ = "Automatic ";
+	if(!ban.adminId)
+		name_ += (deletion ? "deletion" : "banishment");
+	else
+		IOLoginData::getInstance()->getNameByGuid(ban.adminId, name_, true);
+
+	std::stringstream ss;
+	ss << "Your character has been " << (deletion ? "deleted" : "banished") << " at:\n" << formatDateEx(ban.added).c_str() << " by: "
+		<< name_.c_str() << ",\nfor the following reason:\n" << getReason(ban.reason).c_str() << ".\nThe action taken was:\n" << getAction(ban.action, false).c_str()
+		<< ".\nThe comment given was:\n" << ban.comment.c_str() << ".\nYour " << (deletion ? "character won't be undeleted" : "banishment will be lifted at:\n")
+		<< (deletion ? "." : formatDateEx(ban.expires).c_str()) << ".";
+
+	disconnectClient(0x14, ss.str().c_str());
+	return false;
+}
+
 bool ProtocolGame::login(const std::string& name, uint32_t id, const std::string&,
 	OperatingSystem_t operatingSystem, uint16_t version, bool gamemaster, bool castAccount)
 {
@@ -108,29 +135,8 @@ bool ProtocolGame::login(const std::string& name, uint32_t id, const std::string
 			return false;
 		}
 
-		Ban ban;
-		ban.value = player->getGUID();
-		ban.param = PLAYERBAN_BANISHMENT;
-
-		ban.type = BAN_PLAYER;
-		if(IOBan::getInstance()->getData(ban) && !player->hasFlag(PlayerFlag_CannotBeBanned))
-		{
-			bool deletion = ban.expires < 0;
-			std::string name_ = "Automatic ";
-			if(!ban.adminId)
-				name_ += (deletion ? "deletion" : "banishment");
-			else
-				IOLoginData::getInstance()->getNameByGuid(ban.adminId, name_, true);
-
-			std::stringstream ss;
-			ss << "Your character has been " << (deletion ? "deleted" : "banished") << " at:\n" << formatDateEx(ban.added).c_str() << " by: "
-				<< name_.c_str() << ",\nfor the following reason:\n" << getReason(ban.reason).c_str() << ".\nThe action taken was:\n" << getAction(ban.action, false).c_str()
-				<< ".\nThe comment given was:\n" << ban.comment.c_str() << ".\nYour " << (deletion ? "character won't be undeleted" : "banishment will be lifted at:\n")
-				<< (deletion ? "." : formatDateEx(ban.expires).c_str()) << ".";
-
-			disconnectClient(0x14, ss.str().c_str());
+		if(!checkPlayerBanishment(player))
 			return false;
-		}
 
 		if(IOBan::getInstance()->isPlayerBanished(player->getGUID(), PLAYERBAN_LOCK) && id != 1)
 		{
@@ -257,7 +263,22 @@ bool ProtocolGame::login(const std::string& name, uint32_t id, const std::string
 		m_acceptPackets = true;
 		return true;
 	}
-	else if(_player->client)
+
+	//taking over the character still on the map: it may have been banished or
+	//namelocked since it logged in (a cast viewer only watches it)
+	if(!castAccount)
+	{
+		if(!checkPlayerBanishment(_player))
+			return false;
+
+		if(IOBan::getInstance()->isPlayerBanished(_player->getGUID(), PLAYERBAN_LOCK) && id != 1)
+		{
+			disconnectClient(0x14, "Your character has been namelocked.");
+			return false;
+		}
+	}
+
+	if(_player->client)
 	{
 		if((m_eventConnect || !g_config.getBool(ConfigManager::REPLACE_KICK_ON_LOGIN)) && !castAccount)
 		{

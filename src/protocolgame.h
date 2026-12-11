@@ -90,6 +90,7 @@ class ProtocolGame : public Protocol
 		}
 
 	private:
+		bool checkPlayerBanishment(Player* _player);
 		void disconnectClient(uint8_t error, const char* message);
 
 		std::list<uint32_t> knownCreatureList;
