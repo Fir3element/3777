@@ -2745,7 +2745,7 @@ void NpcScript::popState(lua_State* L, NpcState* &state)
 
 	state->scriptVars.b1 = getFieldBool(L, "b1");
 	state->scriptVars.b2 = getFieldBool(L, "b2");
-	state->scriptVars.n3 = getFieldBool(L, "b3");
+	state->scriptVars.b3 = getFieldBool(L, "b3");
 
 	state->scriptVars.s1 = getFieldString(L, "s1");
 	state->scriptVars.s2 = getFieldString(L, "s2");
