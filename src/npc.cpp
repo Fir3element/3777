@@ -2019,6 +2019,12 @@ const NpcResponse* Npc::getResponse(const ResponseList& list, const Player* play
 	NpcResponse* response = NULL;
 	for(ResponseList::const_iterator it = list.begin(); it != list.end(); ++it)
 	{
+		//an event (exactMatch, the event name as text) is answered only by event responses,
+		//and what a player says only by the others: "onThink" would match the keyword "on"
+		//on every think, and saying "onplayerenter" would run that event's response
+		if(((*it)->getInteractType() == INTERACT_EVENT) != exactMatch)
+			continue;
+
 		int32_t matchCount = 0;
 		if((*it)->getParams() != RESPOND_DEFAULT)
 		{
