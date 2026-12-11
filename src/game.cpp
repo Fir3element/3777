@@ -2112,9 +2112,16 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 	{
 		//This only occurs when you transform items on tiles from a downItem to a topItem (or vice versa)
 		//Remove the old, and add the new
+		//(a raid waiting for the old item waits for the new one: removing would end it)
+		Raid* raid = item->getRaid();
+		item->setRaid(NULL);
+
 		ReturnValue ret = internalRemoveItem(NULL, item);
 		if(ret != RET_NOERROR)
+		{
+			item->setRaid(raid);
 			return item;
+		}
 
 		Item* newItem = NULL;
 		if(newCount == -1)
@@ -2123,8 +2130,15 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 			newItem = Item::CreateItem(newId, newCount);
 
 		if(!newItem)
-			return NULL;
+		{
+			if(raid)
+				raid->unRef();
 
+			return NULL;
+		}
+
+		//released when it merges into a stack or is deleted below, like a spawned item
+		newItem->setRaid(raid);
 		newItem->copyAttributes(item);
 		//the unique id comes with the attributes: the old item's entry went with it
 		if(newItem->getUniqueId())
