@@ -421,7 +421,7 @@ void ScriptEnviroment::addTempItem(ScriptEnviroment* env, Item* item)
 
 void ScriptEnviroment::removeTempItem(ScriptEnviroment* env, Item* item)
 {
-	ItemList itemList = m_tempItems[env];
+	ItemList& itemList = m_tempItems[env];
 	ItemList::iterator it = std::find(itemList.begin(), itemList.end(), item);
 	if(it != itemList.end())
 		itemList.erase(it);
@@ -431,7 +431,7 @@ void ScriptEnviroment::removeTempItem(Item* item)
 {
 	for(TempItemListMap::iterator mit = m_tempItems.begin(); mit != m_tempItems.end(); ++mit)
 	{
-		ItemList itemList = mit->second;
+		ItemList& itemList = mit->second;
 		ItemList::iterator it = std::find(itemList.begin(), itemList.end(), item);
 		if(it != itemList.end())
 			itemList.erase(it);
