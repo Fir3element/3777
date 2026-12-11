@@ -1695,16 +1695,31 @@ ReturnValue Game::internalAddItem(Creature* actor, Cylinder* toCylinder, Item* i
 			if(item->getItemCount() != count)
 			{
 				Item* remainderItem = Item::CreateItem(item->getID(), count);
+				//the rest takes the given item's place: its attributes (a unique id, a text)
+				//and the raid waiting for it
+				bool replaces = remainderItem && item->getParent() != VirtualCylinder::virtualCylinder;
+				if(replaces)
+				{
+					remainderItem->copyAttributes(item);
+					remainderItem->setRaid(item->getRaid());
+				}
+
 				if((ret = internalAddItem(NULL, destCylinder, remainderItem, INDEX_WHEREEVER, flags, false)) == RET_NOERROR)
 				{
-					if(item->getParent() != VirtualCylinder::virtualCylinder)
+					if(replaces)
 					{
+						item->setRaid(NULL);
 						item->onRemoved();
 						freeThing(item);
+						if(remainderItem->getParent() && remainderItem->getUniqueId())
+							ScriptEnviroment::addUniqueThing(remainderItem);
 					}
 
 					return RET_NOERROR;
 				}
+
+				if(remainderItem)
+					remainderItem->setRaid(NULL);
 
 				delete remainderItem;
 				remainderCount = count;
@@ -2145,7 +2160,13 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 			ScriptEnviroment::addUniqueThing(newItem);
 
 		if(internalAddItem(NULL, cylinder, newItem, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
+		{
+			//merged into a stack on the tile, it is released: do not hand it back
+			if(!newItem->getParent())
+				return NULL;
+
 			return newItem;
+		}
 
 		delete newItem;
 		return NULL;
