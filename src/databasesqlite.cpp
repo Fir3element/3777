@@ -209,8 +209,9 @@ std::string SQLiteResult::getDataString(const std::string& s)
 	listNames_t::iterator it = m_listNames.find(s);
 	if(it != m_listNames.end() )
 	{
-		std::string value = (const char*)sqlite3_column_text(m_handle, it->second);
-		return value;
+		//NULL (from a LEFT JOIN, for one) reads as an empty string, as with MySQL
+		const char* value = (const char*)sqlite3_column_text(m_handle, it->second);
+		return value ? std::string(value) : std::string();
 	}
 
 	std::clog << "Error during getDataString(" << s << ")." << std::endl;
