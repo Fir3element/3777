@@ -10789,7 +10789,14 @@ int32_t LuaInterface::luaDatabaseEscapeBlob(lua_State* L)
 	uint32_t length = popNumber(L);
 	DBQuery query; //lock mutex
 
-	lua_pushstring(L, Database::getInstance()->escapeBlob(popString(L).c_str(), length).c_str());
+	//keep the bytes after a zero (it is binary data) and never read past the end
+	size_t size = 0;
+	const char* data = lua_tolstring(L, -1, &size);
+	std::string s = data ? std::string(data, size) : std::string();
+	lua_pop(L, 1);
+
+	std::string escaped = Database::getInstance()->escapeBlob(s.c_str(), std::min<uint32_t>(length, s.size()));
+	lua_pushlstring(L, escaped.c_str(), escaped.size());
 	return 1;
 }
 
