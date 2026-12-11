@@ -20,6 +20,7 @@
 #include <iostream>
 #include <fstream>
 #include <iomanip>
+#include <cstdlib>
 
 #ifndef WINDOWS
 #include <sys/signal.h>
@@ -291,7 +292,13 @@ void startupErrorMessage(std::string error = "")
 		std::clog << std::endl << "> ERROR: " << error << std::endl;
 
 	getch();
-	exit(-1);
+	//called from the dispatcher thread while the main thread waits on g_loaderSignal:
+	//exit() would run the static destructors under the running threads and hang, so
+	//leave without them
+	std::cout.flush();
+	std::clog.flush();
+	std::cerr.flush();
+	std::_Exit(-1);
 }
 
 void otserv(StringVec args, ServiceManager* services);
