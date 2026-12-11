@@ -74,7 +74,7 @@ ScriptEnviroment::ConditionMap ScriptEnviroment::m_conditionMap;
 uint32_t ScriptEnviroment::m_lastConditionId = 0;
 ScriptEnviroment::ConditionMap ScriptEnviroment::m_tempConditionMap;
 
-ScriptEnviroment::ThingMap ScriptEnviroment::m_globalMap;
+ScriptEnviroment::UniqueThingMap ScriptEnviroment::m_globalMap;
 ScriptEnviroment::StorageMap ScriptEnviroment::m_storageMap;
 ScriptEnviroment::TempItemListMap ScriptEnviroment::m_tempItems;
 
@@ -209,13 +209,23 @@ void ScriptEnviroment::addUniqueThing(Thing* thing)
 	if(!item || !item->getUniqueId())
 		return;
 
-	if(m_globalMap[item->getUniqueId()])
+	//every item carrying the id is registered: a removed item can still be alive (until
+	//the next cleanup, or held by the decay list) and a duplicate takes over when it goes
+	bool duplicate = false;
+	UniqueThingRange range = m_globalMap.equal_range(item->getUniqueId());
+	for(UniqueThingMap::iterator it = range.first; it != range.second; ++it)
 	{
-		if(item->getActionId() != 2000) //scripted quest system
-			std::clog << "Duplicate uniqueId " << item->getUniqueId() << std::endl;
+		if(it->second == thing)
+			return;
+
+		if(!it->second->isRemoved())
+			duplicate = true;
 	}
-	else
-		m_globalMap[item->getUniqueId()] = thing;
+
+	if(duplicate && item->getActionId() != 2000) //scripted quest system
+		std::clog << "Duplicate uniqueId " << item->getUniqueId() << std::endl;
+
+	m_globalMap.insert(std::make_pair((uint64_t)item->getUniqueId(), thing));
 }
 
 void ScriptEnviroment::removeUniqueThing(Thing* thing)
@@ -224,11 +234,16 @@ void ScriptEnviroment::removeUniqueThing(Thing* thing)
 	if(!item || !item->getUniqueId())
 		return;
 
-	//two items can carry the same id, only the first is registered: the other one
-	//must not take its entry away
-	ThingMap::iterator it = m_globalMap.find(item->getUniqueId());
-	if(it != m_globalMap.end() && it->second == thing)
-		m_globalMap.erase(it);
+	//only its own entry: another item can carry the same id
+	UniqueThingRange range = m_globalMap.equal_range(item->getUniqueId());
+	for(UniqueThingMap::iterator it = range.first; it != range.second; ++it)
+	{
+		if(it->second == thing)
+		{
+			m_globalMap.erase(it);
+			return;
+		}
+	}
 }
 
 uint32_t ScriptEnviroment::addThing(Thing* thing)
@@ -279,9 +294,13 @@ Thing* ScriptEnviroment::getThingByUID(uint32_t uid)
 	if(tmp && !tmp->isRemoved())
 		return tmp;
 
-	tmp = m_globalMap[uid];
-	if(tmp && !tmp->isRemoved())
-		return tmp;
+	//the first item carrying the id that is still in the world
+	UniqueThingRange range = m_globalMap.equal_range(uid);
+	for(UniqueThingMap::iterator it = range.first; it != range.second; ++it)
+	{
+		if(!it->second->isRemoved())
+			return it->second;
+	}
 
 	if(uid >= 0x10000000)
 	{
@@ -351,9 +370,15 @@ void ScriptEnviroment::removeThing(uint32_t uid, Thing* thing)
 		m_localMap.erase(it);
 
 	//only the thing's own entry: the new item of a transform carries the same id
-	it = m_globalMap.find(uid);
-	if(it != m_globalMap.end() && it->second == thing)
-		m_globalMap.erase(it);
+	UniqueThingRange range = m_globalMap.equal_range(uid);
+	for(UniqueThingMap::iterator git = range.first; git != range.second; ++git)
+	{
+		if(git->second == thing)
+		{
+			m_globalMap.erase(git);
+			return;
+		}
+	}
 }
 
 uint32_t ScriptEnviroment::addCombatArea(CombatArea* area)

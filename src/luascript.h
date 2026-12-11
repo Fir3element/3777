@@ -172,6 +172,8 @@ class ScriptEnviroment
 
 	private:
 		typedef std::map<uint64_t, Thing*> ThingMap;
+		typedef std::multimap<uint64_t, Thing*> UniqueThingMap;
+		typedef std::pair<UniqueThingMap::iterator, UniqueThingMap::iterator> UniqueThingRange;
 		typedef std::vector<const LuaVariant*> VariantVector;
 		typedef std::list<Item*> ItemList;
 		typedef std::map<ScriptEnviroment*, ItemList> TempItemListMap;
@@ -192,7 +194,7 @@ class ScriptEnviroment
 
 		static TempItemListMap m_tempItems;
 		static StorageMap m_storageMap;
-		static ThingMap m_globalMap;
+		static UniqueThingMap m_globalMap;
 
 		static uint32_t m_lastAreaId;
 		static AreaMap m_areaMap;
