@@ -3931,6 +3931,13 @@ int32_t LuaInterface::luaDoPlayerAddSkillTry(lua_State* L)
 	ScriptEnviroment* env = getEnv();
 	if(Player* player = env->getPlayerByUID(popNumber(L)))
 	{
+		if(skillid > SKILL_LAST)
+		{
+			errorEx("Invalid skill id.");
+			lua_pushboolean(L, false);
+			return 1;
+		}
+
 		player->addSkillAdvance((skills_t)skillid, n, multiplier);
 		lua_pushboolean(L, true);
 	}
@@ -5047,7 +5054,7 @@ int32_t LuaInterface::luaDoCreateTeleport(lua_State* L)
 	}
 
 	Item* newItem = Item::CreateItem(itemId);
-	Teleport* newTeleport = newItem->getTeleport();
+	Teleport* newTeleport = newItem ? newItem->getTeleport() : NULL;
 	if(!newTeleport)
 	{
 		delete newItem;
@@ -9088,6 +9095,7 @@ int32_t LuaInterface::luaDoPlayerJoinParty(lua_State* L)
 	{
 		errorEx(getError(LUA_ERROR_PLAYER_NOT_FOUND));
 		lua_pushboolean(L, false);
+		return 1;
 	}
 
 	Player* player = env->getPlayerByUID(popNumber(L));
@@ -9095,6 +9103,7 @@ int32_t LuaInterface::luaDoPlayerJoinParty(lua_State* L)
 	{
 		errorEx(getError(LUA_ERROR_PLAYER_NOT_FOUND));
 		lua_pushboolean(L, false);
+		return 1;
 	}
 
 	g_game.playerJoinParty(player->getID(), leader->getID());
