@@ -629,7 +629,7 @@ void Player::addSkillAdvance(skills_t skill, uint32_t count, bool useMultiplier/
 	//player has reached max skill
 	uint32_t currReqTries = vocation->getReqSkillTries(skill, skills[skill][SKILL_LEVEL]),
 		nextReqTries = vocation->getReqSkillTries(skill, skills[skill][SKILL_LEVEL] + 1);
-	if(currReqTries > nextReqTries)
+	if(!nextReqTries || currReqTries > nextReqTries) //0: the next level needs more tries than fit in 32 bits
 		return;
 
 	if(useMultiplier)
@@ -656,7 +656,7 @@ void Player::addSkillAdvance(skills_t skill, uint32_t count, bool useMultiplier/
 
 		currReqTries = nextReqTries;
 		nextReqTries = vocation->getReqSkillTries(skill, skills[skill][SKILL_LEVEL] + 1);
-		if(currReqTries > nextReqTries)
+		if(!nextReqTries || currReqTries > nextReqTries)
 		{
 			count = 0;
 			break;

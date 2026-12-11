@@ -510,7 +510,10 @@ uint32_t Vocation::getReqSkillTries(int32_t skill, int32_t level)
 	if(it != cacheSkill[skill].end())
 		return it->second;
 
-	skillMap[level] = (uint32_t)(skillBase[skill] * std::pow(skillMultipliers[skill], (level - 11)));
+	//tries are 32-bit: a level that would need more cannot be reached, 0 says so
+	//(casting a larger double to uint32_t is undefined behaviour)
+	double tries = skillBase[skill] * std::pow(skillMultipliers[skill], (level - 11));
+	skillMap[level] = (tries >= 0 && tries <= (double)0xFFFFFFFF) ? (uint32_t)tries : 0;
 	return skillMap[level];
 }
 
