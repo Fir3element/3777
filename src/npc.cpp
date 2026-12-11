@@ -2816,6 +2816,18 @@ int32_t NpcScript::luaOpenShopWindow(lua_State* L)
 	else
 		buyCallback = popCallback(L);
 
+	//the callbacks are called later in the state of the NPC scripts; a script action of
+	//an XML NPC runs in a temporary state, so its references would name other functions
+	//(a coroutine has its own lua_State but shares the registry, so compare those)
+	if((buyCallback != -1 || sellCallback != -1) && lua_topointer(L, LUA_REGISTRYINDEX)
+		!= lua_topointer(npc->getInterface()->getState(), LUA_REGISTRYINDEX))
+	{
+		error(__FUNCTION__, "callbacks can only be passed from the NPC's Lua script.");
+		luaL_unref(L, LUA_REGISTRYINDEX, buyCallback);
+		luaL_unref(L, LUA_REGISTRYINDEX, sellCallback);
+		buyCallback = sellCallback = -1;
+	}
+
 	if(!lua_istable(L, -1))
 	{
 		error(__FUNCTION__, "item list is not a table.");
