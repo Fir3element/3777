@@ -101,7 +101,7 @@ void House::setOwner(uint32_t guid)
 	updateDoorDescription();
 }
 
-bool House::setOwnerEx(uint32_t guid, bool transfer)
+bool House::setOwnerEx(uint32_t guid, bool transfer, bool save/* = true*/)
 {
 	if(owner == guid)
 		return true;
@@ -132,6 +132,9 @@ bool House::setOwnerEx(uint32_t guid, bool transfer)
 		lastWarning = time(NULL);
 	else
 		lastWarning = 0;
+
+	if(!save)
+		return true;
 
 	Database* db = Database::getInstance();
 	DBTransaction trans(db);

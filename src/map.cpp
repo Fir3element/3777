@@ -61,12 +61,15 @@ bool Map::loadMap(const std::string& identifier)
 	start = OTSYS_TIME();
 
 	IOMapSerialize::getInstance()->updateHouses();
-	IOMapSerialize::getInstance()->updateAuctions();
 	std::clog << "> Houses synchronization time: " << (OTSYS_TIME() - start) / (1000.) << " seconds." << std::endl;
 
 	start = OTSYS_TIME();
 	IOMapSerialize::getInstance()->loadHouses();
 	IOMapSerialize::getInstance()->loadMap(this);
+
+	//after loadHouses(), which sets every owner from the houses table and would undo the
+	//winners, and after loadMap(), so a previous owner's items can go to their depot
+	IOMapSerialize::getInstance()->updateAuctions(this);
 
 	std::clog << "> Content unserialization time: " << (OTSYS_TIME() - start) / (1000.) << " seconds." << std::endl;
 	return true;

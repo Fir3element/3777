@@ -39,7 +39,7 @@ class IOMapSerialize
 		bool loadMap(Map* map);
 		bool saveMap(Map* map);
 
-		bool updateAuctions();
+		bool updateAuctions(Map* map);
 
 		bool loadHouses();
 		bool updateHouses();
