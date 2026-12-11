@@ -485,7 +485,8 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 		if((items = tile->getItemList()))
 		{
 			downItemsSize = tile->getDownItemCount();
-			for(uint32_t i = downItemsSize - 1; i; --i)
+			//signed: index 0 is removed too, and a tile without down items starts at -1
+			for(int32_t i = (int32_t)downItemsSize - 1; i >= 0; --i)
 			{
 				if((item = items->at(i)))
 				{
