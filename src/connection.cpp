@@ -495,7 +495,9 @@ bool Connection::send(OutputMessage_ptr msg)
 		#endif
 		internalSend(msg);
 	}
-	else if(m_pendingWrite > 100 && g_config.getBool(ConfigManager::FORCE_CLOSE_SLOW_CONNECTION))
+	//there is never more than one write at a time: a slow client shows in the
+	//messages waiting for it in the pool's queue
+	else if(m_queuedMessages > 100 && g_config.getBool(ConfigManager::FORCE_CLOSE_SLOW_CONNECTION))
 	{
 		std::clog << "NOTICE: Forcing slow connection to disconnect!" << std::endl;
 		close();
