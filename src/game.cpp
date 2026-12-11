@@ -483,22 +483,21 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 		if(!(tile = (*it)->first))
 			continue;
 
+		//items that cannot be removed (depots, beds outside houses) stay on the tile, and
+		//their copies from the map must not be added again beside them
+		std::vector<uint16_t> kept;
 		if((items = tile->getItemList()))
 		{
 			downItemsSize = tile->getDownItemCount();
 			//signed: index 0 is removed too, and a tile without down items starts at -1
 			for(int32_t i = (int32_t)downItemsSize - 1; i >= 0; --i)
 			{
-				if((item = items->at(i)))
+				if((item = items->at(i)) && internalRemoveItem(NULL, item) != RET_NOERROR)
 				{
-					#ifndef __DEBUG__
-					internalRemoveItem(NULL, item);
-					#else
-					if(internalRemoveItem(NULL, item) != RET_NOERROR)
-					{
-						std::clog << "> WARNING: Could not refresh item: " << item->getID();
-						std::clog << " at position: " << tile->getPosition() << std::endl;
-					}
+					kept.push_back(item->getID());
+					#ifdef __DEBUG__
+					std::clog << "> WARNING: Could not refresh item: " << item->getID();
+					std::clog << " at position: " << tile->getPosition() << std::endl;
 					#endif
 				}
 			}
@@ -509,6 +508,13 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 		TileItemVector list = (*it)->second.list;
 		for(ItemVector::reverse_iterator it = list.rbegin(); it != list.rend(); ++it)
 		{
+			std::vector<uint16_t>::iterator kit = std::find(kept.begin(), kept.end(), (*it)->getID());
+			if(kit != kept.end())
+			{
+				kept.erase(kit);
+				continue;
+			}
+
 			Item* item = (*it)->clone();
 			if(internalAddItem(NULL, tile, item , INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
 			{
