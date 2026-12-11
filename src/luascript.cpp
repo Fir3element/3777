@@ -1370,7 +1370,8 @@ std::string LuaInterface::getFieldString(lua_State* L, const char* key)
 	lua_pushstring(L, key);
 	lua_gettable(L, -2); // get table[key]
 
-	std::string result = lua_tostring(L, -1);
+	const char* str = lua_tostring(L, -1);
+	std::string result = str ? str : "";
 	lua_pop(L, 1); // remove number and key
 	return result;
 }
