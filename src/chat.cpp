@@ -488,11 +488,15 @@ void Chat::removeUserFromAllChannels(Player* player)
 	for(GuildChannelMap::iterator it = m_guildChannels.begin(); it != m_guildChannels.end(); ++it)
 		it->second->removeUser(player);
 
-	for(PrivateChannelMap::iterator it = m_privateChannels.begin(); it != m_privateChannels.end(); ++it)
+	for(PrivateChannelMap::iterator it = m_privateChannels.begin(); it != m_privateChannels.end(); )
 	{
-		it->second->removeUser(player);
-		if(it->second->getOwner() == player->getGUID())
-			deleteChannel(player, it->second->getId());
+		//deleteChannel() erases the owner's channel from the map, so step past it first
+		PrivateChatChannel* channel = it->second;
+		++it;
+
+		channel->removeUser(player);
+		if(channel->getOwner() == player->getGUID())
+			deleteChannel(player, channel->getId());
 	}
 }
 
