@@ -148,7 +148,7 @@ class Item : virtual public Thing, public ItemAttributes
 		// Constructor for items
 		Item(const uint16_t type, uint16_t amount = 0);
 		Item(const Item &i): Thing(), ItemAttributes(i), id(i.id), count(i.count) {}
-		virtual ~Item() {}
+		virtual ~Item();
 
 		virtual Item* clone() const;
 		virtual void copyAttributes(Item* item);

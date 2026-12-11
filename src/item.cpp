@@ -223,6 +223,15 @@ void Item::copyAttributes(Item* item)
 	eraseAttribute("duration");
 }
 
+Item::~Item()
+{
+	//onRemoved() does not run for what was inside a removed container, a logged out
+	//player's inventory or a transformed item: their entry would point to freed
+	//memory and keep the id from being used again
+	if(getUniqueId())
+		ScriptEnviroment::removeUniqueThing(this);
+}
+
 void Item::onRemoved()
 {
 	if(raid)
