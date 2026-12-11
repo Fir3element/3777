@@ -1500,11 +1500,11 @@ uint32_t CreatureEvent::executeDeath(Creature* creature, Item* corpse, DeathList
 			scriptstream << "local deathList = {}" << std::endl;
 			for(DeathList::iterator it = deathList.begin(); it != deathList.end(); ++it)
 			{
-				scriptstream << "deathList:insert(";
+				scriptstream << "table.insert(deathList, ";
 				if(it->isCreatureKill())
 					scriptstream << env->addThing(it->getKillerCreature());
 				else
-					scriptstream << it->getKillerName();
+					scriptstream << ScriptEnviroment::quoteString(it->getKillerName());
 
 				scriptstream << ")" << std::endl;
 			}
@@ -1577,11 +1577,11 @@ uint32_t CreatureEvent::executePrepareDeath(Creature* creature, DeathList deathL
 			scriptstream << "local deathList = {}" << std::endl;
 			for(DeathList::iterator it = deathList.begin(); it != deathList.end(); ++it)
 			{
-				scriptstream << "deathList:insert(";
+				scriptstream << "table.insert(deathList, ";
 				if(it->isCreatureKill())
 					scriptstream << env->addThing(it->getKillerCreature());
 				else
-					scriptstream << it->getKillerName();
+					scriptstream << ScriptEnviroment::quoteString(it->getKillerName());
 
 				scriptstream << ")" << std::endl;
 			}
