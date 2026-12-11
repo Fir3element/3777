@@ -7904,7 +7904,7 @@ int32_t LuaInterface::luaGetAccountIdByAccount(lua_State* L)
 int32_t LuaInterface::luaGetAccountByAccountId(lua_State* L)
 {
 	//getAccountByAccountId(accId)
-	std::string value = 0;
+	std::string value;
 	IOLoginData::getInstance()->getAccountName(popNumber(L), value);
 	lua_pushstring(L, value.c_str());
 	return 1;
