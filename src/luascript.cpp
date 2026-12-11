@@ -483,6 +483,34 @@ bool ScriptEnviroment::getStorage(const uint32_t key, std::string& value) const
 	return false;
 }
 
+std::string ScriptEnviroment::quoteString(const std::string& text)
+{
+	//the text as a Lua string literal, for values pasted into a buffer script
+	std::string result = "\"";
+	for(std::string::const_iterator it = text.begin(); it != text.end(); ++it)
+	{
+		uint8_t c = (uint8_t)(*it);
+		if(c == '"' || c == '\\')
+		{
+			result += '\\';
+			result += (char)c;
+		}
+		else if(c < 32 || c == 127)
+		{
+			//three digits, so a digit right after is not read as part of the escape
+			result += '\\';
+			result += (char)('0' + c / 100);
+			result += (char)('0' + c / 10 % 10);
+			result += (char)('0' + c % 10);
+		}
+		else
+			result += (char)c;
+	}
+
+	result += '\"';
+	return result;
+}
+
 void ScriptEnviroment::streamVariant(std::stringstream& stream, const std::string& local, const LuaVariant& var)
 {
 	if(!local.empty())
@@ -495,7 +523,7 @@ void ScriptEnviroment::streamVariant(std::stringstream& stream, const std::strin
 			stream << "," << std::endl << "number = " << var.number;
 			break;
 		case VARIANT_STRING:
-			stream << "," << std::endl << "string = \"" << var.text << "\"";
+			stream << "," << std::endl << "string = " << quoteString(var.text);
 			break;
 		case VARIANT_TARGETPOSITION:
 		case VARIANT_POSITION:

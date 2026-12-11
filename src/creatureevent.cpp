@@ -1651,7 +1651,7 @@ uint32_t CreatureEvent::executeTextEdit(Player* player, Item* item, std::string 
 			scriptstream << "local cid = " << env->addThing(player) << std::endl;
 
 			env->streamThing(scriptstream, "item", item, env->addThing(item));
-			scriptstream << "local newText = " << newText.c_str() << std::endl;
+			scriptstream << "local newText = " << ScriptEnviroment::quoteString(newText) << std::endl;
 
 			scriptstream << m_scriptData;
 			bool result = true;
@@ -1706,7 +1706,7 @@ uint32_t CreatureEvent::executeReportBug(Player* player, std::string comment)
 			std::stringstream scriptstream;
 
 			scriptstream << "local cid = " << env->addThing(player) << std::endl;
-			scriptstream << "local comment = " << comment.c_str() << std::endl;
+			scriptstream << "local comment = " << ScriptEnviroment::quoteString(comment) << std::endl;
 
 			scriptstream << m_scriptData;
 			bool result = true;

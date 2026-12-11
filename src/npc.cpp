@@ -1605,8 +1605,8 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 						//attach various variables that could be interesting
 						scriptstream << "local cid = " << env->addThing(player) << std::endl;
-						scriptstream << "local text = \"" << npcState->respondToText << "\"" << std::endl;
-						scriptstream << "local name = \"" << player->getName() << "\"" << std::endl;
+						scriptstream << "local text = " << ScriptEnviroment::quoteString(npcState->respondToText) << std::endl;
+						scriptstream << "local name = " << ScriptEnviroment::quoteString(player->getName()) << std::endl;
 						scriptstream << "local idletime = " << idleTime << std::endl;
 						scriptstream << "local idleinterval = " << idleInterval << std::endl;
 
@@ -1618,7 +1618,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 								<< ", subType = " << iit->subType
 								<< ", buy = " << iit->buyPrice
 								<< ", sell = " << iit->sellPrice
-								<< ", name = '" << iit->name << "'}";
+								<< ", name = " << ScriptEnviroment::quoteString(iit->name) << "}";
 
 							++n;
 							if(n != response->prop.itemList.size())
@@ -1637,9 +1637,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << "amount = " << npcState->amount << ',' << std::endl;
 						scriptstream << "price = " << npcState->price << ',' << std::endl;
 						scriptstream << "level = " << npcState->level << ',' << std::endl;
-						scriptstream << "spellname = \"" << npcState->spellName << "\"" << ',' << std::endl;
-						scriptstream << "listname = \"" << npcState->listName << "\"" << ',' << std::endl;
-						scriptstream << "listpname = \"" << npcState->listPluralName << "\"" << ',' << std::endl;
+						scriptstream << "spellname = " << ScriptEnviroment::quoteString(npcState->spellName) << ',' << std::endl;
+						scriptstream << "listname = " << ScriptEnviroment::quoteString(npcState->listName) << ',' << std::endl;
+						scriptstream << "listpname = " << ScriptEnviroment::quoteString(npcState->listPluralName) << ',' << std::endl;
 
 						scriptstream << "n1 = " << npcState->scriptVars.n1 << ',' << std::endl;
 						scriptstream << "n2 = " << npcState->scriptVars.n2 << ',' << std::endl;
@@ -1649,9 +1649,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << "b2 = " << (npcState->scriptVars.b2 ? "true" : "false") << ',' << std::endl;
 						scriptstream << "b3 = " << (npcState->scriptVars.b3 ? "true" : "false") << ',' << std::endl;
 
-						scriptstream << "s1 = \"" << npcState->scriptVars.s1 << "\"" << ',' << std::endl;
-						scriptstream << "s2 = \"" << npcState->scriptVars.s2 << "\"" << ',' << std::endl;
-						scriptstream << "s3 = \"" << npcState->scriptVars.s3 << "\"" << std::endl;
+						scriptstream << "s1 = " << ScriptEnviroment::quoteString(npcState->scriptVars.s1) << ',' << std::endl;
+						scriptstream << "s2 = " << ScriptEnviroment::quoteString(npcState->scriptVars.s2) << ',' << std::endl;
+						scriptstream << "s3 = " << ScriptEnviroment::quoteString(npcState->scriptVars.s3) << std::endl;
 						scriptstream << "}" << std::endl;
 
 						scriptstream << it->strValue;

@@ -162,6 +162,7 @@ class ScriptEnviroment
 		void reset();
 		void resetCallback() {m_callbackId = 0;}
 
+		static std::string quoteString(const std::string& text);
 		void streamVariant(std::stringstream& stream, const std::string& local, const LuaVariant& var);
 		void streamThing(std::stringstream& stream, const std::string& local, Thing* thing, uint32_t id = 0);
 		void streamPosition(std::stringstream& stream, const std::string& local, const PositionEx& position)
