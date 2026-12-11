@@ -46,6 +46,12 @@ Database* _Database::getInstance()
 		if(g_config.getString(ConfigManager::SQL_TYPE) == "sqlite")
 			_instance = new DatabaseSQLite;
 #endif
+		if(!_instance)
+		{
+			//startup reports the missing connection
+			std::clog << "> ERROR: Unknown or not compiled in sqlType \"" << g_config.getString(ConfigManager::SQL_TYPE) << "\"." << std::endl;
+			return NULL;
+		}
 #else
 		_instance = new Database;
 #endif
