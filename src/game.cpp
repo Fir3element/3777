@@ -1747,10 +1747,14 @@ ReturnValue Game::internalRemoveItem(Creature* actor, Item* item, int32_t count 
 
 		cylinder->postRemoveNotification(actor, item, NULL, index, item->isRemoved());
 		if(item->isRemoved())
+		{
+			//only when it is gone: part of a stack leaves the rest where it was, with its
+			//unique id and its raid, and a test removal removes nothing
+			item->onRemoved();
 			freeThing(item);
+		}
 	}
 
-	item->onRemoved();
 	return RET_NOERROR;
 }
 
