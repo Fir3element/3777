@@ -39,7 +39,7 @@ std::string transformToMD5(std::string plainText, bool upperCase)
 
 	char output[MD5_DIGEST_LENGTH * 2 + 1] = "";
 	for(int32_t i = 0; i < static_cast<int32_t>(sizeof(md)); i++)
-		sprintf(output, "%s%.2X", output, md[i]);
+		sprintf(output + i * 2, "%.2X", md[i]);
 
 	if(upperCase)
 		return std::string(output);
@@ -58,7 +58,7 @@ std::string transformToSHA1(std::string plainText, bool upperCase)
 
 	char output[SHA_DIGEST_LENGTH * 2 + 1] = "";
 	for(int32_t i = 0; i < static_cast<int32_t>(sizeof(md)); i++)
-		sprintf(output, "%s%.2X", output, md[i]);
+		sprintf(output + i * 2, "%.2X", md[i]);
 
 	if(upperCase)
 		return std::string(output);
@@ -77,7 +77,7 @@ std::string transformToSHA256(std::string plainText, bool upperCase)
 
 	char output[SHA256_DIGEST_LENGTH * 2 + 1] = "";
 	for(int32_t i = 0; i < static_cast<int32_t>(sizeof(md)); i++)
-		sprintf(output, "%s%.2X", output, md[i]);
+		sprintf(output + i * 2, "%.2X", md[i]);
 
 	if(upperCase)
 		return std::string(output);
@@ -96,7 +96,7 @@ std::string transformToSHA512(std::string plainText, bool upperCase)
 
 	char output[SHA512_DIGEST_LENGTH * 2 + 1] = "";
 	for(int32_t i = 0; i < static_cast<int32_t>(sizeof(md)); i++)
-		sprintf(output, "%s%.2X", output, md[i]);
+		sprintf(output + i * 2, "%.2X", md[i]);
 
 	if(upperCase)
 		return std::string(output);
