@@ -407,6 +407,8 @@ bool IOBan::clearTemporials() const
 	Database* db = Database::getInstance();
 	DBQuery query;
 
-	query << "UPDATE `bans` SET `active` = 0 WHERE `expires` <= " << time(NULL) << " AND `expires` >= 0 AND `active` = 1" << db->getUpdateLimiter();
+	//all of them, not one row a run (LIMIT 1 on MySQL); expires 0 or less is
+	//permanent everywhere else, so leave those
+	query << "UPDATE `bans` SET `active` = 0 WHERE `expires` <= " << time(NULL) << " AND `expires` > 0 AND `active` = 1;";
 	return db->query(query.str());
 }
