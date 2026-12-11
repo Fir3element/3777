@@ -10980,7 +10980,10 @@ int32_t LuaInterface::luaResultGetDataStream(lua_State* L)
 	CHECK_RESULT()
 
 	uint64_t length = 0;
-	lua_pushstring(L, res->getDataStream(s, length));
+	if(const char* stream = res->getDataStream(s, length))
+		lua_pushlstring(L, stream, length);
+	else
+		lua_pushnil(L);
 
 	lua_pushnumber(L, length);
 	return 2;
