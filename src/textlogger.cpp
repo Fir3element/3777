@@ -134,6 +134,7 @@ std::streambuf::int_type OutputHandler::overflow(std::streambuf::int_type c/* = 
 		std::cout << "[" << currentTimeString() << "] ";
 
 	std::cout.write(m_cache.c_str(), m_cache.size());
+	std::cout.flush();
 	if(g_config.isLoaded())
 	{
 		std::stringstream s;
