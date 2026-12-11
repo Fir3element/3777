@@ -791,13 +791,21 @@ void Creature::dropCorpse(DeathList deathList)
 			break;
 	}
 
+	//a tile holding 0xFFFF items refuses even with FLAG_NOLIMIT: nothing else frees them
 	if(splash)
 	{
-		g_game.internalAddItem(NULL, tile, splash, INDEX_WHEREEVER, FLAG_NOLIMIT);
-		g_game.startDecay(splash);
+		if(g_game.internalAddItem(NULL, tile, splash, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
+			g_game.startDecay(splash);
+		else
+			delete splash;
 	}
 
-	g_game.internalAddItem(NULL, tile, corpse, INDEX_WHEREEVER, FLAG_NOLIMIT);
+	if(g_game.internalAddItem(NULL, tile, corpse, INDEX_WHEREEVER, FLAG_NOLIMIT) != RET_NOERROR)
+	{
+		g_game.freeThing(corpse);
+		return;
+	}
+
 	dropLoot(corpse->getContainer());
 	g_game.startDecay(corpse);
 }

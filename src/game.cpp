@@ -4625,8 +4625,11 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 
 						if(splash)
 						{
-							internalAddItem(NULL, target->getTile(), splash, INDEX_WHEREEVER, FLAG_NOLIMIT);
-							startDecay(splash);
+							//refused by a tile holding 0xFFFF items, even with FLAG_NOLIMIT
+							if(internalAddItem(NULL, target->getTile(), splash, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
+								startDecay(splash);
+							else
+								delete splash;
 						}
 						break;
 					}
