@@ -1588,7 +1588,16 @@ ReturnValue Game::internalMoveItem(Creature* actor, Cylinder* fromCylinder, Cyli
 		}
 
 		if(m - n > 0)
+		{
 			moveItem = Item::CreateItem(item->getID(), m - n);
+			//the rest of a whole stack goes on as the new item: a raid that spawned the
+			//stack with ref waits for that one now (the old item is freed)
+			if(item->isRemoved() && item->getRaid())
+			{
+				moveItem->setRaid(item->getRaid());
+				item->setRaid(NULL);
+			}
+		}
 		else
 			moveItem = NULL;
 
@@ -2183,6 +2192,10 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 		#endif
 		return NULL;
 	}
+
+	//the new item takes the old one's place, also for a raid waiting for it
+	newItem->setRaid(item->getRaid());
+	item->setRaid(NULL);
 
 	cylinder->__replaceThing(itemIndex, newItem);
 	cylinder->postAddNotification(NULL, newItem, cylinder, itemIndex);
