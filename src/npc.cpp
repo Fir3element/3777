@@ -1303,6 +1303,28 @@ void Npc::onThink(uint32_t interval)
 		setCreatureFocus(NULL);
 }
 
+static int32_t protectedPopState(lua_State* L)
+{
+	NpcState* state = (NpcState*)lua_touserdata(L, 1);
+	lua_getglobal(L, "_state");
+	if(lua_istable(L, -1))
+		NpcScript::popState(L, state);
+
+	return 0;
+}
+
+static void readNpcState(lua_State* L, NpcState* state)
+{
+	//_state is whatever table the script left, and reading it runs its metamethods:
+	//an error there outside a protected call aborts the server
+	if(!lua_cpcall(L, &protectedPopState, state))
+		return;
+
+	const char* message = lua_tostring(L, -1);
+	std::clog << "[Error - Npc::executeResponse] Cannot read _state: " << (message ? message : "unknown error") << std::endl;
+	lua_pop(L, 1);
+}
+
 void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse* response)
 {
 	if(response)
@@ -1676,12 +1698,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << it->strValue;
 						if(interface.loadBuffer(scriptstream.str(), this))
 						{
-							lua_State* L = interface.getState();
-							lua_getglobal(L, "_state");
-							if(lua_istable(L, -1))
-								NpcScript::popState(L, npcState);
-
-							lua_pop(L, 1);
+							readNpcState(interface.getState(), npcState);
 							if(capAmount)
 								npcState->amount = std::min(npcState->amount, 100);
 						}
@@ -1755,11 +1772,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					NpcScript::pushState(L, npcState);
 					lua_setglobal(L, "_state");
 					m_interface->callFunction(paramCount);
-					lua_getglobal(L, "_state");
-					if(lua_istable(L, -1))
-						NpcScript::popState(L, npcState);
-
-					lua_pop(L, 1);
+					readNpcState(L, npcState);
 					if(prevNpc)
 					{
 						env->setRealPos(prevNpc->getPosition());
