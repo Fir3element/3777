@@ -99,10 +99,32 @@ bool Raids::parseRaidNode(xmlNodePtr raidNode, bool checkDuplicate, FileType_t p
 
 	if(checkDuplicate)
 	{
-		for(RaidList::iterator it = raidList.begin(); it != raidList.end(); ++it)
+		//the one loaded before goes: out of the list, and kept, like in clear(), while
+		//items or monsters spawned with ref point to it
+		for(RaidList::iterator it = raidList.begin(); it != raidList.end();)
 		{
-			if((*it)->getName() == name)
+			if((*it)->getName() != name)
+			{
+				++it;
+				continue;
+			}
+
+			if(running == *it)
+			{
+				//interrupted: counts as ended now, as resetRaid() does
+				running = NULL;
+				lastRaidEnd = OTSYS_TIME();
+			}
+
+			if((*it)->hasRef())
+			{
+				(*it)->stopEvents();
+				retiredList.push_back(*it);
+			}
+			else
 				delete *it;
+
+			it = raidList.erase(it);
 		}
 	}
 
