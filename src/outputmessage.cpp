@@ -83,9 +83,12 @@ void OutputMessagePool::send(OutputMessage_ptr msg)
 void OutputMessagePool::sendAll()
 {
 	boost::recursive_mutex::scoped_lock lockClass(m_outputPoolLock);
-	OutputMessageList::iterator it;
+	OutputMessageList::iterator it, queued = m_autoSend.begin();
 	for(it = m_addQueue.begin(); it != m_addQueue.end();)
 	{
+		if(Connection_ptr connection = (*it)->getConnection())
+			connection->onMessageDequeued();
+
 		//drop messages that are older than 10 seconds
 		if(OTSYS_TIME() - (*it)->getFrame() > 10000)
 		{
@@ -97,7 +100,9 @@ void OutputMessagePool::sendAll()
 		}
 
 		(*it)->setState(OutputMessage::STATE_ALLOCATED);
-		m_autoSend.push_back(*it);
+		//messages that waited for their connection go before those not tried yet: a
+		//protocol may have started a newer message meanwhile (Protocol::getOutputBuffer)
+		m_autoSend.insert(queued, *it);
 		++it;
 	}
 
