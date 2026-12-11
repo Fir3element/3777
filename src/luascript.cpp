@@ -8288,7 +8288,12 @@ int32_t LuaInterface::luaDoPlayerSendMailByName(lua_State* L)
 		return 1;
 	}
 
+	//sent to an offline player, the item is freed with the temporary player, while the
+	//script still knows it: hold a reference until the task ends (as tiles do for
+	//mailboxes)
+	item->addRef();
 	lua_pushboolean(L, IOLoginData::getInstance()->playerMail(actor, popString(L), town, item));
+	g_game.freeThing(item);
 	return 1;
 }
 
