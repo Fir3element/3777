@@ -1314,6 +1314,22 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 		if(response->getAmount() != -1)
 			npcState->amount = response->getAmount();
 
+		//amounts are not capped where they are read (Bankman Billy's scripts change any
+		//number of coins); the item and money actions hand over or take at most 100 at
+		//once, like the Lua shop module and the shop window, all of them the same number,
+		//also after an amount or script action of the same response changed it
+		bool capAmount = false;
+		for(ActionList::const_iterator it = response->getFirstAction(); it != response->getEndAction(); ++it)
+		{
+			if(it->actionType != ACTION_BUYITEM && it->actionType != ACTION_SELLITEM && it->actionType != ACTION_GIVEITEM
+				&& it->actionType != ACTION_TAKEITEM && it->actionType != ACTION_GIVEMONEY && it->actionType != ACTION_TAKEMONEY)
+				continue;
+
+			capAmount = true;
+			npcState->amount = std::min(npcState->amount, 100);
+			break;
+		}
+
 		for(ActionList::const_iterator it = response->getFirstAction(); it != response->getEndAction(); ++it)
 		{
 			switch(it->actionType)
@@ -1403,10 +1419,11 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 				case ACTION_SETAMOUNT:
 				{
 					int32_t amount = it->intValue;
+					//what the player said, at most what the Lua shop module and the shop window take
 					if(it->strValue == "|AMOUNT|")
-						amount = npcState->amount;
+						amount = std::min(npcState->amount, 100);
 
-					npcState->amount = amount;
+					npcState->amount = capAmount ? std::min(amount, 100) : amount;
 					break;
 				}
 
@@ -1487,41 +1504,42 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 						if(g_game.getMoney(player) >= moneyCount)
 						{
-							int32_t amount = npcState->amount;
+							//the price is for what was handed over
+							int32_t amount = npcState->amount, delivered = 0;
 							if(iit.stackable)
 							{
-								while(amount > 0)
+								while(delivered < amount)
 								{
-									int32_t stack = std::min(100, amount);
+									int32_t stack = std::min(100, amount - delivered);
 									Item* item = Item::CreateItem(iit.id, stack);
 									if(g_game.internalPlayerAddItem(this, player, item) != RET_NOERROR)
 									{
 										delete item;
-										amount = npcState->amount - amount;
 										break;
 									}
 
-									amount -= stack;
+									delivered += stack;
 								}
 							}
 							else
 							{
-								for(int32_t i = 0; i < amount; ++i)
+								for(; delivered < amount; ++delivered)
 								{
 									Item* item = Item::CreateItem(iit.id, subType);
 									if(g_game.internalPlayerAddItem(this, player, item) != RET_NOERROR)
 									{
 										delete item;
-										amount = i + 1;
 										break;
 									}
 								}
 							}
 
 							if(it->strValue == "|PRICE|")
-								moneyCount = npcState->price * amount;
+								moneyCount = npcState->price * delivered;
 
-							g_game.removeMoney(player, moneyCount);
+							//a fixed price too only when something was handed over
+							if(delivered > 0)
+								g_game.removeMoney(player, moneyCount);
 						}
 					}
 					break;
@@ -1660,6 +1678,8 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 							lua_State* L = interface.getState();
 							lua_getglobal(L, "_state");
 							NpcScript::popState(L, npcState);
+							if(capAmount)
+								npcState->amount = std::min(npcState->amount, 100);
 						}
 
 						interface.releaseEnv();
