@@ -2023,6 +2023,11 @@ bool Game::removeMoney(Cylinder* cylinder, int64_t money, uint32_t flags /*= 0*/
 
 void Game::addMoney(Cylinder* cylinder, int64_t money, uint32_t flags /*= 0*/)
 {
+	//a negative amount would make the division below negative and create stacks
+	//of (uint16_t)-n coins
+	if(money <= 0)
+		return;
+
 	IntegerMap moneyMap = Item::items.getMoneyMap();
 	for(IntegerMap::reverse_iterator it = moneyMap.rbegin(); it != moneyMap.rend(); ++it)
 	{

@@ -5279,13 +5279,18 @@ int32_t LuaInterface::luaDoRemoveCreature(lua_State* L)
 int32_t LuaInterface::luaDoPlayerAddMoney(lua_State* L)
 {
 	//doPlayerAddMoney(cid, money)
-	uint64_t money = popNumber(L);
+	int64_t money = popNumber(L);
 
 	ScriptEnviroment* env = getEnv();
 	if(Player* player = env->getPlayerByUID(popNumber(L)))
 	{
-		g_game.addMoney(player, money);
-		lua_pushboolean(L, true);
+		if(money >= 0)
+		{
+			g_game.addMoney(player, money);
+			lua_pushboolean(L, true);
+		}
+		else
+			lua_pushboolean(L, false);
 	}
 	else
 	{
