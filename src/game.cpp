@@ -6281,6 +6281,10 @@ bool Game::reloadInfo(ReloadInfo_t reload, uint32_t playerId/* = 0*/)
 			done = true;
 			for(int32_t i = RELOAD_FIRST; i <= RELOAD_LAST; i++)
 			{
+				//9 is unused (RELOAD_UNUSED in ReloadInfo_t): no such type to reload
+				if(i == 9)
+					continue;
+
 				if(!reloadInfo((ReloadInfo_t)i) && done)
 					done = false;
 			}
