@@ -957,7 +957,8 @@ bool Houses::payHouse(House* house, time_t _time, uint32_t bid)
 
 	if(player->isVirtual())
 	{
-		if(savePlayer)
+		//an offline owner pays from the bank balance or the depot, which only the save keeps
+		if(savePlayer || paid)
 			IOLoginData::getInstance()->savePlayer(player);
 
 		delete player;
