@@ -1383,62 +1383,62 @@ void DatabaseManager::checkTriggers()
 				"CREATE TRIGGER `oncreate_guilds` \
 AFTER INSERT ON `guilds` \
 BEGIN \
-	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES (`Leader`, 3, NEW.`id`);\
-	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES (`Vice-Leader`, 2, NEW.`id`);\
-	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES (`Member`, 1, NEW.`id`);\
+	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES ('Leader', 3, NEW.`id`); \
+	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES ('Vice-Leader', 2, NEW.`id`); \
+	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES ('Member', 1, NEW.`id`); \
 END;",
 
-				"CREATE TRIGGER `oncreate_players`\
-AFTER INSERT\
-ON `players`\
-BEGIN\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 0, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 1, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 2, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 3, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 4, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 5, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 6, 10);\
+				"CREATE TRIGGER `oncreate_players` \
+AFTER INSERT \
+ON `players` \
+BEGIN \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 0, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 1, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 2, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 3, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 4, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 5, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 6, 10); \
 END;",
-				"CREATE TRIGGER `ondelete_accounts`\
-BEFORE DELETE\
-ON `accounts`\
-FOR EACH ROW\
-BEGIN\
-	DELETE FROM `players` WHERE `account_id` = OLD.`id`;\
-	DELETE FROM `account_viplist` WHERE `account_id` = OLD.`id`;\
-	DELETE FROM `bans` WHERE `type` IN (3, 4) AND `value` = OLD.`id`;\
+				"CREATE TRIGGER `ondelete_accounts` \
+BEFORE DELETE \
+ON `accounts` \
+FOR EACH ROW \
+BEGIN \
+	DELETE FROM `players` WHERE `account_id` = OLD.`id`; \
+	DELETE FROM `account_viplist` WHERE `account_id` = OLD.`id`; \
+	DELETE FROM `bans` WHERE `type` IN (3, 4) AND `value` = OLD.`id`; \
 END;",
 
-				"CREATE TRIGGER `ondelete_players`\
-BEFORE DELETE\
-ON `players`\
-FOR EACH ROW\
-BEGIN\
-	SELECT RAISE(ROLLBACK, 'DELETE on table `players` violates foreign: `ownerid` from table `guilds`')\
-	WHERE (SELECT `id` FROM `guilds` WHERE `ownerid` = OLD.`id`) IS NOT NULL;\
+				"CREATE TRIGGER `ondelete_players` \
+BEFORE DELETE \
+ON `players` \
+FOR EACH ROW \
+BEGIN \
+	SELECT RAISE(ROLLBACK, 'DELETE on table `players` violates foreign: `ownerid` from table `guilds`') \
+	WHERE (SELECT `id` FROM `guilds` WHERE `ownerid` = OLD.`id`) IS NOT NULL; \
 \
-	DELETE FROM `account_viplist` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_viplist` WHERE `player_id` = OLD.`id` OR `vip_id` = OLD.`id`;\
-	DELETE FROM `player_storage` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_skills` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_items` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_depotitems` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_spells` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_killers` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_deaths` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `guild_invites` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `bans` WHERE `type` IN (2, 5) AND `value` = OLD.`id`;\
-	UPDATE `houses` SET `owner` = 0 WHERE `owner` = OLD.`id`;\
+	DELETE FROM `account_viplist` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_viplist` WHERE `player_id` = OLD.`id` OR `vip_id` = OLD.`id`; \
+	DELETE FROM `player_storage` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_skills` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_items` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_depotitems` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_spells` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_killers` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_deaths` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `guild_invites` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `bans` WHERE `type` IN (2, 5) AND `value` = OLD.`id`; \
+	UPDATE `houses` SET `owner` = 0 WHERE `owner` = OLD.`id`; \
 END;",
-				"CREATE TRIGGER `ondelete_guilds`\
-BEFORE DELETE\
-ON `guilds`\
-FOR EACH ROW\
-BEGIN\
-	UPDATE `players` SET `guildnick` = '', `rank_id` = 0 WHERE `rank_id` IN (SELECT `id` FROM `guild_ranks` WHERE `guild_id` = OLD.`id`);\
-	DELETE FROM `guild_ranks` WHERE `guild_id` = OLD.`id`;\
-	DELETE FROM `guild_invites` WHERE `guild_id` = OLD.`id`;\
+				"CREATE TRIGGER `ondelete_guilds` \
+BEFORE DELETE \
+ON `guilds` \
+FOR EACH ROW \
+BEGIN \
+	UPDATE `players` SET `guildnick` = '', `rank_id` = 0 WHERE `rank_id` IN (SELECT `id` FROM `guild_ranks` WHERE `guild_id` = OLD.`id`); \
+	DELETE FROM `guild_ranks` WHERE `guild_id` = OLD.`id`; \
+	DELETE FROM `guild_invites` WHERE `guild_id` = OLD.`id`; \
 END;",
 
 				"CREATE TRIGGER `oninsert_players` BEFORE INSERT ON `players` FOR EACH ROW BEGIN SELECT RAISE(ROLLBACK, 'INSERT on table `players` violates foreign: `account_id`') WHERE NEW.`account_id` IS NULL OR (SELECT `id` FROM `accounts` WHERE `id` = NEW.`account_id`) IS NULL; END;",
