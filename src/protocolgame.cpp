@@ -668,7 +668,9 @@ void ProtocolGame::parsePacket(NetworkMessage &msg)
 				break;
 
 			default:
-				sendCancelWalk();
+				//parsePacket() runs on the connection's thread: the output buffer belongs
+				//to the dispatcher
+				Dispatcher::getInstance().addTask(createTask(boost::bind(&ProtocolGame::sendCancelWalk, this)));
 				break;
 		}
 	}
@@ -685,7 +687,9 @@ void ProtocolGame::parsePacket(NetworkMessage &msg)
 				break;
 
 			default:
-				sendCancelWalk();
+				//parsePacket() runs on the connection's thread: the output buffer belongs
+				//to the dispatcher
+				Dispatcher::getInstance().addTask(createTask(boost::bind(&ProtocolGame::sendCancelWalk, this)));
 				break;
 		}
 	}
