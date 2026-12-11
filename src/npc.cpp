@@ -1279,6 +1279,20 @@ void Npc::onThink(uint32_t interval)
 				if(response)
 				{
 					setCreatureFocus(player);
+					if(response->getAmount() == -1)
+					{
+						//a new offer with no amount said is for one: the amount of an earlier
+						//question would multiply its price (Ruby's passage after "buy 50 brass helmet")
+						for(ActionList::const_iterator ait = response->getFirstAction(); ait != response->getEndAction(); ++ait)
+						{
+							if(ait->actionType != ACTION_SETPRICE)
+								continue;
+
+							npcState->amount = 1;
+							break;
+						}
+					}
+
 					executeResponse(player, npcState, response);
 				}
 			}
