@@ -2415,7 +2415,7 @@ void ProtocolGame::sendAddCreature(const Creature* creature, const Position& pos
 	if(!canSee(creature))
 		return;
 
-	NetworkMessage_ptr msg = getOutputBuffer();
+	NetworkMessage_ptr msg = getOutputBuffer(creature == player);
 	if(!msg)
 		return;
 
@@ -2493,7 +2493,9 @@ void ProtocolGame::sendMoveCreature(const Creature* creature, const Tile*, const
 {
 	if(creature == player)
 	{
-		NetworkMessage_ptr msg = getOutputBuffer();
+		//a teleport or a floor change describes whole floors: an empty message gives
+		//that packet all of the buffer
+		NetworkMessage_ptr msg = getOutputBuffer(teleport || oldStackpos >= 10 || oldPos.z != newPos.z);
 		if(msg)
 		{
 			TRACK_MESSAGE(msg);

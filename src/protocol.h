@@ -61,7 +61,7 @@ class Protocol : boost::noncopyable
 
 	protected:
 		//use this function for autosend messages only
-		OutputMessage_ptr getOutputBuffer();
+		OutputMessage_ptr getOutputBuffer(bool empty = false);
 
 		void setRawMessages(bool value) {m_rawMessages = value;}
 		void enableChecksum() {m_checksumEnabled = true;}
