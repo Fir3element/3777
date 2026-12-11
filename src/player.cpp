@@ -1560,7 +1560,7 @@ bool Player::canShopItem(uint16_t itemId, uint8_t subType, ShopEvent_t event)
 		if(event == SHOPEVENT_SELL)
 			return true;
 
-		const ItemType& it = Item::items[id];
+		const ItemType& it = Item::items[itemId];
 		if(it.isFluidContainer() || it.isSplash())
 			return sit->subType == subType;
 
