@@ -10,7 +10,7 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build the Docker image
         run: docker build -f docker/Dockerfile -t tfs04 .
@@ -50,7 +50,7 @@ jobs:
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get vcpkg
         shell: pwsh
@@ -61,7 +61,7 @@ jobs:
           & "$env:RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
           New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: vcpkg-cache
           key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/*') }}
@@ -91,7 +91,7 @@ jobs:
           Copy-Item config.lua.dist "$out/config.lua"
           & "$out/theforgottenserver.exe" --version
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: theforgottenserver-${{ matrix.arch }}
           path: package/
