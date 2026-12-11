@@ -952,7 +952,7 @@ bool Chat::talkToChannel(Player* player, SpeakClasses type, const std::string& t
 						{
 							if(isValidName(param2, false))
 							{
-								if(IOGuild::getInstance()->guildExists(guid))
+								if(IOGuild::getInstance()->guildExists(IOGuild::getInstance()->getGuildId(guid)))
 								{
 									if(player->getGuildId() == IOGuild::getInstance()->getGuildId(guid))
 									{
