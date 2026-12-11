@@ -108,6 +108,10 @@ bool DatabaseSQLite::query(const std::string& query)
 		return false;
 	}
 
+	//an empty query (or only a comment) prepares without error and without a statement
+	if(!stmt)
+		return false;
+
 	// executes it once
 	int32_t ret = sqlite3_step(stmt);
 	if(ret != SQLITE_OK && ret != SQLITE_DONE && ret != SQLITE_ROW)
@@ -141,6 +145,10 @@ DBResult* DatabaseSQLite::storeQuery(const std::string& query)
 		std::clog << "OTSYS_SQLITE3_PREPARE(): SQLITE ERROR: " << sqlite3_errmsg(m_handle)  << " (" << buf << ")" << std::endl;
 		return NULL;
 	}
+
+	//an empty query (or only a comment) prepares without error and without a statement
+	if(!stmt)
+		return NULL;
 
 	DBResult* result = new SQLiteResult(stmt);
 	return verifyResult(result);
