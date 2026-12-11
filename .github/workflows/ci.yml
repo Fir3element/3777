@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the Docker image
+        run: docker build -f docker/Dockerfile -t tfs04 .
+
+      - name: Start the server
+        run: |
+          docker run -d --name tfs -p 7171:7171 tfs04
+          for i in $(seq 1 60); do
+            if docker logs tfs 2>&1 | grep -q "Forgotten server Online!"; then
+              docker logs tfs
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs tfs
+          exit 1
+
+      - name: Ask the status protocol
+        run: |
+          exec 3<>/dev/tcp/127.0.0.1/7171
+          printf '\006\000\377\377info' >&3
+          timeout 5 cat <&3 | tee status.xml
+          grep -q '<tsqp' status.xml
+
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            triplet: x64-windows-static-release
+          - arch: x86
+            platform: Win32
+            triplet: x86-windows-static-release
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get vcpkg
+        shell: pwsh
+        run: |
+          $baseline = (Get-Content vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg "$env:RUNNER_TEMP/vcpkg"
+          git -C "$env:RUNNER_TEMP/vcpkg" checkout $baseline
+          & "$env:RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+
+      - uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/*') }}
+          restore-keys: vcpkg-${{ matrix.triplet }}-
+
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build -A ${{ matrix.platform }}
+          -DCMAKE_TOOLCHAIN_FILE="$env:RUNNER_TEMP/vcpkg/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}
+          -DVCPKG_HOST_TRIPLET=x64-windows-release
+          -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/cmake/triplets"
+          -DCMAKE_CONFIGURATION_TYPES=Release
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "package/theforgottenserver-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item build/Release/theforgottenserver.exe $out
+          Copy-Item -Recurse data, mods, schemas $out
+          Copy-Item config.lua.dist, LICENSE $out
+          Copy-Item config.lua.dist "$out/config.lua"
+          & "$out/theforgottenserver.exe" --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theforgottenserver-${{ matrix.arch }}
+          path: package/
