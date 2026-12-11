@@ -147,7 +147,7 @@ class Item : virtual public Thing, public ItemAttributes
 
 		// Constructor for items
 		Item(const uint16_t type, uint16_t amount = 0);
-		Item(const Item &i): Thing(), ItemAttributes(i), id(i.id), count(i.count) {}
+		Item(const Item &i): Thing(), ItemAttributes(i), id(i.id), count(i.count), raid(NULL), loadedFromMap(false) {}
 		virtual ~Item();
 
 		virtual Item* clone() const;

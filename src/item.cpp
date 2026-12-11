@@ -225,6 +225,12 @@ void Item::copyAttributes(Item* item)
 
 Item::~Item()
 {
+	//an item spawned by a raid with ref="yes" is freed without onRemoved() when it was
+	//carried away (a player logging out with it, a container freed with it): its raid
+	//would wait for it for good
+	if(raid)
+		raid->unRef();
+
 	//onRemoved() does not run for what was inside a removed container, a logged out
 	//player's inventory or a transformed item: their entry would point to freed
 	//memory and keep the id from being used again
