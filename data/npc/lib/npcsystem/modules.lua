@@ -724,7 +724,6 @@ if(Modules == nil) then
 
 							module.npcHandler:say('It was a pleasure to dress you.', cid)
 							OUTFITMODULE_FUNCTION(cid, parent.outfit, parent.addon)
-							doPlayerSetStorageValue(cid, parent.storageId, storage)
 						else
 							module.npcHandler:say('You don\'t have these items!', cid)
 						end
