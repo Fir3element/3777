@@ -1648,16 +1648,17 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << "topic = " << npcState->topic << ',' << std::endl;
 						scriptstream << "itemid = " << npcState->itemId << ',' << std::endl;
 						scriptstream << "subtype = " << npcState->subType << ',' << std::endl;
-						scriptstream << "ignore = " << npcState->ignore << ',' << std::endl;
+						scriptstream << "ignore = " << (npcState->ignore ? "true" : "false") << ',' << std::endl;
 						scriptstream << "ignorecapacity = ignore," << std::endl;
 						scriptstream << "ignoreequipped = ignore," << std::endl;
-						scriptstream << "inbackpacks = " << npcState->inBackpacks << ',' << std::endl;
+						scriptstream << "inbackpacks = " << (npcState->inBackpacks ? "true" : "false") << ',' << std::endl;
 						scriptstream << "amount = " << npcState->amount << ',' << std::endl;
 						scriptstream << "price = " << npcState->price << ',' << std::endl;
 						scriptstream << "level = " << npcState->level << ',' << std::endl;
 						scriptstream << "spellname = " << ScriptEnviroment::quoteString(npcState->spellName) << ',' << std::endl;
 						scriptstream << "listname = " << ScriptEnviroment::quoteString(npcState->listName) << ',' << std::endl;
 						scriptstream << "listpname = " << ScriptEnviroment::quoteString(npcState->listPluralName) << ',' << std::endl;
+						scriptstream << "isidle = " << (npcState->isIdle ? "true" : "false") << ',' << std::endl;
 
 						scriptstream << "n1 = " << npcState->scriptVars.n1 << ',' << std::endl;
 						scriptstream << "n2 = " << npcState->scriptVars.n2 << ',' << std::endl;
@@ -1677,7 +1678,10 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						{
 							lua_State* L = interface.getState();
 							lua_getglobal(L, "_state");
-							NpcScript::popState(L, npcState);
+							if(lua_istable(L, -1))
+								NpcScript::popState(L, npcState);
+
+							lua_pop(L, 1);
 							if(capAmount)
 								npcState->amount = std::min(npcState->amount, 100);
 						}
@@ -1752,8 +1756,10 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					lua_setglobal(L, "_state");
 					m_interface->callFunction(paramCount);
 					lua_getglobal(L, "_state");
+					if(lua_istable(L, -1))
+						NpcScript::popState(L, npcState);
 
-					NpcScript::popState(L, npcState);
+					lua_pop(L, 1);
 					if(prevNpc)
 					{
 						env->setRealPos(prevNpc->getPosition());
