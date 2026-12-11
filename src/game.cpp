@@ -477,7 +477,7 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 	TileItemVector* items = NULL;
 
 	Item* item = NULL;
-	for(uint32_t cleaned = 0, downItemsSize = 0; (*it) != end &&
+	for(uint32_t cleaned = 0; (*it) != end &&
 		(limit ? (cleaned < limit) : true); ++(*it), ++cleaned)
 	{
 		if(!(tile = (*it)->first))
@@ -488,11 +488,16 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 		std::vector<uint16_t> kept;
 		if((items = tile->getItemList()))
 		{
-			downItemsSize = tile->getDownItemCount();
-			//signed: index 0 is removed too, and a tile without down items starts at -1
-			for(int32_t i = (int32_t)downItemsSize - 1; i >= 0; --i)
+			//a copy: a removal runs movement scripts, which can remove or add other items
+			//of the tile (an index into the list could point past its end); removed items
+			//are only freed by the next Game::cleanup(), so the copy stays valid
+			ItemVector down(items->getBeginDownItem(), items->getEndDownItem());
+			for(ItemVector::reverse_iterator dit = down.rbegin(); dit != down.rend(); ++dit)
 			{
-				if((item = items->at(i)) && internalRemoveItem(NULL, item) != RET_NOERROR)
+				if(!(item = *dit) || item->getParent() != tile)
+					continue;
+
+				if(internalRemoveItem(NULL, item) != RET_NOERROR)
 				{
 					kept.push_back(item->getID());
 					#ifdef __DEBUG__
