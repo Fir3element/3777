@@ -25,25 +25,27 @@
 class Task
 {
 	public:
+		typedef std::chrono::steady_clock Clock;
+
 		Task(const boost::function<void (void)>& f): m_expiration(
-			boost::date_time::not_a_date_time), m_f(f) {}
+			Clock::time_point::max()), m_f(f) {}
 		Task(uint32_t ms, const boost::function<void (void)>& f): m_expiration(
-			boost::get_system_time() + boost::posix_time::milliseconds(ms)), m_f(f) {}
+			Clock::now() + std::chrono::milliseconds(ms)), m_f(f) {}
 
 		virtual ~Task() {}
 		void operator()() {m_f();}
 
-		void unsetExpiration() {m_expiration = boost::date_time::not_a_date_time;}
+		void unsetExpiration() {m_expiration = Clock::time_point::max();}
 		bool hasExpired() const
 		{
-			if(m_expiration == boost::date_time::not_a_date_time)
+			if(m_expiration == Clock::time_point::max())
 				return false;
 
-			return m_expiration < boost::get_system_time();
+			return m_expiration < Clock::now();
 		}
 
 	protected:
-		boost::system_time m_expiration;
+		Clock::time_point m_expiration;
 		boost::function<void (void)> m_f;
 };
 

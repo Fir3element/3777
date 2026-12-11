@@ -115,15 +115,14 @@
 	}
 #endif
 
+// Epoch milliseconds taken once at startup and advanced by the monotonic clock,
+// so a change of the system clock (NTP, a VM waking up) does not move timers
 inline int64_t OTSYS_TIME()
 {
-#ifdef __USE_DEVCPP__
-	_timeb t;
-	ftime(&t);
-	return ((int64_t)t.millitm) + ((int64_t)t.time) * 1000;
-#else
-	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-#endif
+	using namespace std::chrono;
+	static const int64_t offset = duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count()
+		- duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+	return offset + duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
 inline uint32_t swap_uint32(uint32_t val)

@@ -3013,7 +3013,7 @@ void ProtocolGame::AddCreatureSpeak(NetworkMessage_ptr msg, const Creature* crea
 
 		case SPEAK_RVR_CHANNEL:
 		{
-			msg->put<uint32_t>(uint32_t(OTSYS_TIME() / 1000 & 0xFFFFFFFF) - time);
+			msg->put<uint32_t>(uint32_t(::time(NULL)) - time);
 			break;
 		}
 
