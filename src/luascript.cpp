@@ -758,6 +758,33 @@ bool LuaInterface::loadBuffer(const std::string& text, Npc* npc/* = NULL*/)
 	return true;
 }
 
+bool LuaInterface::executeBuffer(const std::string& text, Npc* npc/* = NULL*/)
+{
+	//runs an event's buffer script in the environment the event reserved and filled
+	int32_t ret = luaL_loadbuffer(m_luaState, text.c_str(), text.length(), "LuaInterface::loadBuffer");
+	if(ret)
+	{
+		m_lastError = popString(m_luaState);
+		error(NULL, m_lastError);
+		return false;
+	}
+
+	m_loadingFile = text;
+	ScriptEnviroment* env = getEnv();
+	env->setScriptId(EVENT_ID_LOADING, this);
+	if(npc)
+		env->setNpc(npc);
+
+	ret = lua_pcall(m_luaState, 0, 0, 0);
+	if(ret)
+	{
+		error(NULL, popString(m_luaState));
+		return false;
+	}
+
+	return true;
+}
+
 bool LuaInterface::loadFile(const std::string& file, Npc* npc/* = NULL*/)
 {
 	//loads file as a chunk at stack top

@@ -800,7 +800,7 @@ bool Action::executeUse(Player* player, Item* item, const PositionEx& fromPos, c
 
 			scriptstream << m_scriptData;
 			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
+			if(m_interface->executeBuffer(scriptstream.str()))
 			{
 				lua_State* L = m_interface->getState();
 				result = m_interface->getGlobalBool(L, "_result", true);

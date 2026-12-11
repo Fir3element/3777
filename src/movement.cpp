@@ -1180,7 +1180,7 @@ uint32_t MoveEvent::executeStep(Creature* actor, Creature* creature, Item* item,
 
 			scriptstream << m_scriptData;
 			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
+			if(m_interface->executeBuffer(scriptstream.str()))
 			{
 				lua_State* L = m_interface->getState();
 				result = m_interface->getGlobalBool(L, "_result", true);
@@ -1252,7 +1252,7 @@ bool MoveEvent::executeEquip(Player* player, Item* item, slots_t slot, bool bool
 
 			scriptstream << m_scriptData;
 			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
+			if(m_interface->executeBuffer(scriptstream.str()))
 			{
 				lua_State* L = m_interface->getState();
 				result = m_interface->getGlobalBool(L, "_result", true);
@@ -1321,7 +1321,7 @@ uint32_t MoveEvent::executeAddRemItem(Creature* actor, Item* item, Item* tileIte
 
 			scriptstream << m_scriptData;
 			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
+			if(m_interface->executeBuffer(scriptstream.str()))
 			{
 				lua_State* L = m_interface->getState();
 				result = m_interface->getGlobalBool(L, "_result", true);

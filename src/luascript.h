@@ -263,6 +263,7 @@ class LuaInterface
 		}
 
 		bool loadBuffer(const std::string& text, Npc* npc = NULL);
+		bool executeBuffer(const std::string& text, Npc* npc = NULL);
 		bool loadFile(const std::string& file, Npc* npc = NULL);
 		bool loadDirectory(const std::string& dir, Npc* npc = NULL);
 
