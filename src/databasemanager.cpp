@@ -1133,6 +1133,39 @@ void DatabaseManager::registerDatabaseConfig(std::string config, std::string val
 	db->query(query.str());
 }
 
+//hashes the plain passwords and recovery keys of every account with the encryption set in
+//config.lua, on the first start with it; the key "0" means no recovery key and is kept
+static void hashAccounts()
+{
+	Database* db = Database::getInstance();
+	//the digests take up to 128 characters (SHA512)
+	if(db->getDatabaseEngine() == DATABASE_ENGINE_MYSQL)
+		db->query("ALTER TABLE `accounts` MODIFY `key` VARCHAR(128) NOT NULL DEFAULT '0';");
+
+	DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;");
+	if(!result)
+		return;
+
+	do
+	{
+		std::string password = result->getDataString("password"), key = result->getDataString("key");
+		_encrypt(password, false);
+
+		DBQuery query;
+		query << "UPDATE `accounts` SET `password` = " << db->escapeString(password);
+		if(key != "0")
+		{
+			_encrypt(key, false);
+			query << ", `key` = " << db->escapeString(key);
+		}
+
+		query << " WHERE `id` = " << result->getDataInt("id") << ";";
+		db->query(query.str());
+	}
+	while(result->next());
+	result->free();
+}
+
 void DatabaseManager::checkEncryption()
 {
 	std::string key;
@@ -1154,23 +1187,7 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(db->getDatabaseEngine() != DATABASE_ENGINE_MYSQL)
-					{
-						if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-						{
-							do
-							{
-								query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToMD5(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToMD5(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-								db->query(query.str());
-							}
-							while(result->next());
-							result->free();
-						}
-					}
-					else
-						db->query("UPDATE `accounts` SET `password` = MD5(`password`), `key` = MD5(`key`);");
+					hashAccounts();
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption updated to MD5." << std::endl;
@@ -1185,23 +1202,7 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(db->getDatabaseEngine() != DATABASE_ENGINE_MYSQL)
-					{
-						if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-						{
-							do
-							{
-								query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToSHA1(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToSHA1(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-								db->query(query.str());
-							}
-							while(result->next());
-							result->free();
-						}
-					}
-					else
-						db->query("UPDATE `accounts` SET `password` = SHA1(`password`), `key` = SHA1(`key`);");
+					hashAccounts();
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA1." << std::endl;
@@ -1216,18 +1217,7 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-					{
-						do
-						{
-							query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToSHA256(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToSHA256(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-							db->query(query.str());
-						}
-						while(result->next());
-						result->free();
-					}
+					hashAccounts();
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA256." << std::endl;
@@ -1242,18 +1232,7 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-					{
-						do
-						{
-							query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToSHA512(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToSHA512(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-							db->query(query.str());
-						}
-						while(result->next());
-						result->free();
-					}
+					hashAccounts();
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA512." << std::endl;
