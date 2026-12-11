@@ -827,7 +827,8 @@ int32_t LuaInterface::getEvent(const std::string& eventName)
 	lua_getglobal(m_luaState, eventName.c_str());
 	if(!lua_isfunction(m_luaState, -1))
 	{
-		lua_pop(m_luaState, 1);
+		//the global and our events table
+		lua_pop(m_luaState, 2);
 		return -1;
 	}
 
@@ -2546,18 +2547,23 @@ void LuaInterface::registerFunctions()
 
 	//os table
 	luaL_register(m_luaState, "os", LuaInterface::luaSystemTable);
+	lua_pop(m_luaState, 1);
 
 	//db table
 	luaL_register(m_luaState, "db", LuaInterface::luaDatabaseTable);
+	lua_pop(m_luaState, 1);
 
 	//result table
 	luaL_register(m_luaState, "result", LuaInterface::luaResultTable);
+	lua_pop(m_luaState, 1);
 
 	//bit table
 	luaL_register(m_luaState, "bit", LuaInterface::luaBitTable);
+	lua_pop(m_luaState, 1);
 
 	//std table
 	luaL_register(m_luaState, "std", LuaInterface::luaStdTable);
+	lua_pop(m_luaState, 1);
 }
 
 const luaL_Reg LuaInterface::luaSystemTable[] =
