@@ -307,14 +307,15 @@ void Monster::onCreatureEnter(Creature* creature)
 
 bool Monster::isFriend(const Creature* creature)
 {
-    if(creature->getMonster() == this) return true; 
-    NameList::iterator it = std::find(namelist.begin(), namelist.end(), creature->getName()); //MS
-    if(it != namelist.end())
-        return false;   
-    
-    if(creature->getPlayer() && !targetPlayers)
-        return true;   
-    
+	if(creature->getMonster() == this)
+		return true;
+
+	if(std::find(namelist.begin(), namelist.end(), creature->getName()) != namelist.end())
+		return false;
+
+	if(creature->getPlayer() && !targetPlayers)
+		return true;
+
 	if(!isSummon() || !master->getPlayer())
 		return creature->getMonster() && !creature->isSummon();
 
@@ -330,14 +331,15 @@ bool Monster::isFriend(const Creature* creature)
 
 bool Monster::isOpponent(const Creature* creature)
 {
-    if(creature->getMonster() == this) return false;
-    NameList::iterator it = std::find(namelist.begin(), namelist.end(), creature->getName());
-    if(it != namelist.end())
-          return true;
-          
-    if(creature->getPlayer() && !targetPlayers)
-        return false;  
-            
+	if(creature->getMonster() == this)
+		return false;
+
+	if(std::find(namelist.begin(), namelist.end(), creature->getName()) != namelist.end())
+		return true;
+
+	if(creature->getPlayer() && !targetPlayers)
+		return false;
+
 	return (isSummon() && master->getPlayer() && creature != master) || ((creature->getPlayer()
 		&& !creature->getPlayer()->hasFlag(PlayerFlag_IgnoredByMonsters)) ||
 		(creature->getMaster() && creature->getPlayerMaster()));
@@ -897,7 +899,7 @@ bool Monster::pushItem(Item* item, int32_t radius)
 	pairVector.push_back(PositionPair(1, 0));
 	pairVector.push_back(PositionPair(1, 1));
 
-	std::random_shuffle(pairVector.begin(), pairVector.end());
+	std::shuffle(pairVector.begin(), pairVector.end(), getRandomGenerator());
 	Position tryPos;
 	for(int32_t n = 1; n <= radius; ++n)
 	{
@@ -955,7 +957,7 @@ bool Monster::pushCreature(Creature* creature)
 	dirVector.push_back(WEST);
 	dirVector.push_back(EAST);
 
-	std::random_shuffle(dirVector.begin(), dirVector.end());
+	std::shuffle(dirVector.begin(), dirVector.end(), getRandomGenerator());
 	Position monsterPos = creature->getPosition();
 
 	Tile* tile = NULL;
@@ -1057,7 +1059,7 @@ bool Monster::getRandomStep(const Position& creaturePos, Direction& dir)
 	dirVector.push_back(WEST);
 	dirVector.push_back(EAST);
 
-	std::random_shuffle(dirVector.begin(), dirVector.end());
+	std::shuffle(dirVector.begin(), dirVector.end(), getRandomGenerator());
 	for(DirVector::iterator it = dirVector.begin(); it != dirVector.end(); ++it)
 	{
 		if(!canWalkTo(creaturePos, *it))
@@ -1137,7 +1139,7 @@ bool Monster::getDanceStep(const Position& creaturePos, Direction& dir,	bool kee
 	if(dirVector.empty())
 		return false;
 
-	std::random_shuffle(dirVector.begin(), dirVector.end());
+	std::shuffle(dirVector.begin(), dirVector.end(), getRandomGenerator());
 	dir = dirVector[random_range(0, dirVector.size() - 1)];
 	return true;
 }

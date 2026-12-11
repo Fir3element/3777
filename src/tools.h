@@ -24,6 +24,7 @@
 
 #include <libxml/parser.h>
 #include <boost/tokenizer.hpp>
+#include <random>
 #include "position.h"
 
 typedef std::vector<std::string> StringVec;
@@ -97,6 +98,7 @@ std::string generateRecoveryKey(int32_t fieldCount, int32_t fieldLength, bool mi
 int32_t random_range(int32_t lowest_number, int32_t highest_number, DistributionType_t type = DISTRO_UNIFORM);
 
 uint32_t rand24b();
+std::mt19937& getRandomGenerator();
 float box_muller(float m, float s);
 
 Skulls_t getSkulls(std::string strValue);

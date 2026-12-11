@@ -40,7 +40,7 @@ uint32_t Connection::connectionCount = 0;
 #endif
 
 Connection_ptr ConnectionManager::createConnection(boost::asio::ip::tcp::socket* socket,
-	boost::asio::io_service& io_service, ServicePort_ptr servicer)
+	boost::asio::io_context& io_service, ServicePort_ptr servicer)
 {
 	#ifdef __DEBUG_NET_DETAIL__
 	std::clog << "Creating new Connection" << std::endl;
@@ -296,7 +296,7 @@ void Connection::deleteConnection()
 	assert(!m_refCount);
 	try
 	{
-		m_service.dispatch(boost::bind(&Connection::onStop, this));
+		boost::asio::dispatch(m_service, boost::bind(&Connection::onStop, this));
 	}
 	catch(std::exception& e)
 	{
@@ -321,9 +321,9 @@ void Connection::accept()
 	{
 		++m_pendingRead;
 #ifdef __USE_DEVCPP__
-		m_readTimer.expires_from_now(boost::posix_time::seconds(Connection::readTimeout));
+		m_readTimer.expires_after(std::chrono::seconds(Connection::readTimeout));
 #else
-		m_readTimer.expires_from_now(boost::posix_time::seconds(CONNECTION_READ_TIMEOUT));
+		m_readTimer.expires_after(std::chrono::seconds(CONNECTION_READ_TIMEOUT));
 #endif
 		m_readTimer.async_wait(boost::bind(&Connection::handleReadTimeout,
 			boost::weak_ptr<Connection>(shared_from_this()), boost::asio::placeholders::error));
@@ -365,9 +365,9 @@ void Connection::parseHeader(const boost::system::error_code& error)
 	{
 		++m_pendingRead;
 #ifdef __USE_DEVCPP__
-		m_readTimer.expires_from_now(boost::posix_time::seconds(Connection::readTimeout));
+		m_readTimer.expires_after(std::chrono::seconds(Connection::readTimeout));
 #else
-		m_readTimer.expires_from_now(boost::posix_time::seconds(CONNECTION_READ_TIMEOUT));
+		m_readTimer.expires_after(std::chrono::seconds(CONNECTION_READ_TIMEOUT));
 #endif
 		m_readTimer.async_wait(boost::bind(&Connection::handleReadTimeout,
 			boost::weak_ptr<Connection>(shared_from_this()), boost::asio::placeholders::error));
@@ -445,9 +445,9 @@ void Connection::parsePacket(const boost::system::error_code& error)
 	{
 		++m_pendingRead;
 #ifdef __USE_DEVCPP__
-		m_readTimer.expires_from_now(boost::posix_time::seconds(Connection::readTimeout));
+		m_readTimer.expires_after(std::chrono::seconds(Connection::readTimeout));
 #else
-		m_readTimer.expires_from_now(boost::posix_time::seconds(CONNECTION_READ_TIMEOUT));
+		m_readTimer.expires_after(std::chrono::seconds(CONNECTION_READ_TIMEOUT));
 #endif
 		m_readTimer.async_wait(boost::bind(&Connection::handleReadTimeout,
 			boost::weak_ptr<Connection>(shared_from_this()), boost::asio::placeholders::error));
@@ -517,9 +517,9 @@ void Connection::internalSend(OutputMessage_ptr msg)
 	{
 		++m_pendingWrite;
 #ifdef __USE_DEVCPP__
-		m_readTimer.expires_from_now(boost::posix_time::seconds(Connection::writeTimeout));
+		m_readTimer.expires_after(std::chrono::seconds(Connection::writeTimeout));
 #else
-		m_writeTimer.expires_from_now(boost::posix_time::seconds(CONNECTION_WRITE_TIMEOUT));
+		m_writeTimer.expires_after(std::chrono::seconds(CONNECTION_WRITE_TIMEOUT));
 #endif
 		m_writeTimer.async_wait(boost::bind(&Connection::handleWriteTimeout,
 			boost::weak_ptr<Connection>(shared_from_this()), boost::asio::placeholders::error));
@@ -544,7 +544,7 @@ uint32_t Connection::getIP() const
 	boost::system::error_code error;
 	const boost::asio::ip::tcp::endpoint ip = m_socket->remote_endpoint(error);
 	if(!error)
-		return htonl(ip.address().to_v4().to_ulong());
+		return htonl(ip.address().to_v4().to_uint());
 
 	PRINT_ASIO_ERROR("Getting remote ip");
 	return 0;

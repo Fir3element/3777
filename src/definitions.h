@@ -63,16 +63,7 @@
 	}
 
 	#define atoll _atoi64
-	#if VISUALC_VERSION < 10
-		typedef unsigned long long uint64_t;
-		typedef signed long long int64_t;
-		typedef unsigned int uint32_t;
-		typedef signed int int32_t;
-		typedef unsigned short uint16_t;
-		typedef signed short int16_t;
-		typedef unsigned char uint8_t;
-		typedef signed char int8_t;
-	#endif
+	#include <cstdint>
 
 	#pragma warning(disable:4018)
 	#pragma warning(disable:4099)
@@ -133,13 +124,8 @@
 		#undef _WIN32_WINNT
 	#endif
 
-	//Windows 2000	0x0500
-	//Windows XP	0x0501
-	//Windows 2003	0x0502
-	//Windows Vista	0x0600
-	//Windows Seven 0x0601
-
-	#define _WIN32_WINNT 0x0502
+	// Windows 7, the oldest version current Boost.Asio supports
+	#define _WIN32_WINNT 0x0601
 #elif defined __GNUC__
 	#define __USE_ZLIB__
 #endif

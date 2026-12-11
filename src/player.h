@@ -160,6 +160,8 @@ typedef std::list<uint32_t> InvitedToGuildsList;
 typedef std::list<Party*> PartyList;
 typedef std::map<uint32_t, War_t> WarMap;
 
+// glibc defines SPEED_MAX in termios
+#undef SPEED_MAX
 #define SPEED_MAX 1500
 #define SPEED_MIN 10
 #define STAMINA_MAX (42 * 60 * 60 * 1000)

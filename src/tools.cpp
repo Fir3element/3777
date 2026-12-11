@@ -289,7 +289,7 @@ bool parseXMLContentString(xmlNodePtr node, std::string& value)
 std::string getLastXMLError()
 {
 	std::stringstream ss;
-	xmlErrorPtr lastError = xmlGetLastError();
+	const xmlError* lastError = xmlGetLastError();
 	if(lastError->line)
 		ss << "Line: " << lastError->line << ", ";
 
@@ -355,6 +355,12 @@ bool hasBitSet(uint32_t flag, uint32_t flags)
 uint32_t rand24b()
 {
 	return ((rand() << 12) ^ (rand())) & (0xFFFFFF);
+}
+
+std::mt19937& getRandomGenerator()
+{
+	static std::mt19937 generator(std::random_device{}());
+	return generator;
 }
 
 float box_muller(float m, float s)
