@@ -113,6 +113,9 @@ bool House::setOwnerEx(uint32_t guid, bool transfer, bool save/* = true*/)
 			return false;
 
 		guid = player->getGuildId();
+		//an offline player is loaded only for this
+		if(player->isVirtual())
+			delete player;
 	}
 
 	if(owner)
