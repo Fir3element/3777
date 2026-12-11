@@ -675,6 +675,7 @@ class Game
 		bool globalSaveMessage[3];
 
 		RefreshTiles refreshTiles;
+		bool refreshing;
 		Trash trash;
 
 		StageList stages;

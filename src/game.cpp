@@ -75,6 +75,7 @@ Game::Game()
 	gameState = GAMESTATE_NORMAL;
 	worldType = WORLDTYPE_OPEN;
 	map = NULL;
+	refreshing = false;
 	playersRecord = lastStageLevel = 0;
 	for(int32_t i = 0; i < 3; i++)
 		globalSaveMessage[i] = false;
@@ -446,6 +447,12 @@ void Game::cleanMap()
 
 void Game::proceduralRefresh(RefreshTiles::iterator* it/* = NULL*/)
 {
+	//called by a movement script while a refresh removes items: the running refresh
+	//covers the map already, and a second one inside it would add the tile's copies
+	//beside those the outer one adds next
+	if(!it && refreshing)
+		return;
+
 	if(!it)
 		it = new RefreshTiles::iterator(refreshTiles.begin());
 
@@ -477,6 +484,7 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 	TileItemVector* items = NULL;
 
 	Item* item = NULL;
+	refreshing = true;
 	for(uint32_t cleaned = 0; (*it) != end &&
 		(limit ? (cleaned < limit) : true); ++(*it), ++cleaned)
 	{
@@ -536,6 +544,8 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 			}
 		}
 	}
+
+	refreshing = false;
 }
 
 bool Game::isSwimmingPool(Item* item, const Tile* tile, bool checkProtection) const
