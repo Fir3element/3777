@@ -95,7 +95,9 @@ bool DBInsert::addRow(const std::string& row)
 		if(!execute())
 			return false;
 
+		// execute() cleared the count, and this row is in the buffer now
 		m_buf = "(" + row + ")";
+		m_rows = 1;
 	}
 	else
 		m_buf += ",(" + row + ")";
