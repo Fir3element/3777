@@ -1080,6 +1080,9 @@ void LuaInterface::pushCallback(lua_State* L, int32_t callback)
 LuaVariant LuaInterface::popVariant(lua_State* L)
 {
 	LuaVariant var;
+	if(lua_gettop(L) < 1)
+		return var;
+
 	var.type = (LuaVariantType_t)getField(L, "type");
 	switch(var.type)
 	{
@@ -1108,7 +1111,7 @@ LuaVariant LuaInterface::popVariant(lua_State* L)
 
 void LuaInterface::popPosition(lua_State* L, PositionEx& position)
 {
-	if(!lua_isboolean(L, -1))
+	if(lua_gettop(L) > 0 && !lua_isboolean(L, -1))
 	{
 		position.x = getField(L, "x");
 		position.y = getField(L, "y");
@@ -1124,7 +1127,7 @@ void LuaInterface::popPosition(lua_State* L, PositionEx& position)
 void LuaInterface::popPosition(lua_State* L, Position& position, uint32_t& stackpos)
 {
 	stackpos = 0;
-	if(!lua_isboolean(L, -1))
+	if(lua_gettop(L) > 0 && !lua_isboolean(L, -1))
 	{
 		position.x = getField(L, "x");
 		position.y = getField(L, "y");
@@ -1137,38 +1140,57 @@ void LuaInterface::popPosition(lua_State* L, Position& position, uint32_t& stack
 	lua_pop(L, 1); //table
 }
 
+// Read the top value, then pop it. These used to pop first and read index 0, which
+// is not a valid stack index; a missing argument now reads as 0, false or "".
 bool LuaInterface::popBoolean(lua_State* L)
 {
+	if(lua_gettop(L) < 1)
+		return false;
+
+	bool value = lua_toboolean(L, -1);
 	lua_pop(L, 1);
-	return lua_toboolean(L, 0);
+	return value;
 }
 
 int64_t LuaInterface::popNumber(lua_State* L)
 {
-	lua_pop(L, 1);
-	if(lua_isboolean(L, 0))
-		return (int64_t)lua_toboolean(L, 0);
+	if(lua_gettop(L) < 1)
+		return 0;
 
-	return (int64_t)lua_tonumber(L, 0);
+	int64_t value;
+	if(lua_isboolean(L, -1))
+		value = (int64_t)lua_toboolean(L, -1);
+	else
+		value = (int64_t)lua_tonumber(L, -1);
+
+	lua_pop(L, 1);
+	return value;
 }
 
 double LuaInterface::popFloatNumber(lua_State* L)
 {
+	if(lua_gettop(L) < 1)
+		return 0;
+
+	double value = lua_tonumber(L, -1);
 	lua_pop(L, 1);
-	return lua_tonumber(L, 0);
+	return value;
 }
 
 std::string LuaInterface::popString(lua_State* L)
 {
+	if(lua_gettop(L) < 1)
+		return std::string();
+
+	std::string value;
+	if(lua_isstring(L, -1) || lua_isnumber(L, -1))
+	{
+		if(const char* str = lua_tostring(L, -1))
+			value = str;
+	}
+
 	lua_pop(L, 1);
-	if(!lua_isstring(L, 0) && !lua_isnumber(L, 0))
-		return std::string();
-
-	const char* str = lua_tostring(L, 0);
-	if(!str || !strlen(str))
-		return std::string();
-
-	return str;
+	return value;
 }
 
 int32_t LuaInterface::popCallback(lua_State* L)
@@ -1179,6 +1201,9 @@ int32_t LuaInterface::popCallback(lua_State* L)
 Outfit_t LuaInterface::popOutfit(lua_State* L)
 {
 	Outfit_t outfit;
+	if(lua_gettop(L) < 1)
+		return outfit;
+
 	outfit.lookAddons = getField(L, "lookAddons");
 
 	outfit.lookFeet = getField(L, "lookFeet");

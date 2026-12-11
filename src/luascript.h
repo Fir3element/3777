@@ -35,6 +35,17 @@
 #endif
 #endif
 
+// Never pop below the running function's base. Some functions pop one value more
+// than they have in a few branches. Lua 5.1 survives that, LuaJIT crashes when the
+// function returns.
+inline void tfsLuaPop(lua_State* L, int n)
+{
+	int top = lua_gettop(L);
+	lua_settop(L, n >= top ? 0 : top - n);
+}
+#undef lua_pop
+#define lua_pop(L, n) tfsLuaPop(L, n)
+
 #include "database.h"
 #include "position.h"
 
