@@ -9718,7 +9718,9 @@ int32_t LuaInterface::luaDoReloadInfo(lua_State* L)
 		cid = popNumber(L);
 
 	uint32_t id = popNumber(L);
-	if(id >= RELOAD_FIRST && id <= RELOAD_LAST)
+	//RELOAD_LAST is the last single part (what RELOAD_ALL goes through): mods and all
+	//come after it
+	if(id >= RELOAD_FIRST && id <= RELOAD_ALL)
 	{
 		// we're passing it to scheduler since talkactions reload will
 		// re-init our lua state and crash due to unfinished call
