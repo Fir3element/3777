@@ -451,8 +451,9 @@ void Game::proceduralRefresh(RefreshTiles::iterator* it/* = NULL*/)
 
 	// Refresh 250 tiles each cycle
 	refreshMap(it, 250);
-	if((*it) != refreshTiles.end())
+	if((*it) == refreshTiles.end())
 	{
+		//every tile refreshed: no next step
 		delete it;
 		return;
 	}
