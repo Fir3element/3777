@@ -187,7 +187,9 @@ void NetworkMessage::putString(const char* value, bool addSize/* = true*/)
 
 void NetworkMessage::putPadding(uint32_t amount)
 {
-	if(!hasSpace(amount))
+	//the xtea padding (at most 7 bytes) may use the 16 bytes that hasSpace() keeps
+	//free: a message filled to its limit must still be padded, or it cannot be decrypted
+	if(amount + m_position > NETWORK_MAX_SIZE)
 		return;
 
 	memset((void*)&m_buffer[m_position], 0x33, amount);
