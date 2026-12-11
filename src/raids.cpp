@@ -632,7 +632,8 @@ bool ItemSpawnEvent::executeEvent() const
 				return false;
 			}
 
-			if(m_raid->usesRef() && m_ref)
+			//merged into a stack on the tile, it is released: nothing left to wait for
+			if(m_raid->usesRef() && m_ref && newItem->getParent())
 			{
 				newItem->setRaid(m_raid);
 				m_raid->addRef();
@@ -655,7 +656,8 @@ bool ItemSpawnEvent::executeEvent() const
 			return false;
 		}
 
-		if(m_raid->usesRef() && m_ref)
+		//merged into a stack on the tile, it is released: nothing left to wait for
+		if(m_raid->usesRef() && m_ref && newItem->getParent())
 		{
 			newItem->setRaid(m_raid);
 			m_raid->addRef();
