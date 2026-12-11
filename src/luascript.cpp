@@ -706,6 +706,7 @@ LuaInterface::LuaInterface(std::string interfaceName)
 	m_interfaceName = interfaceName;
 	m_lastTimer = 1000;
 	m_errors = true;
+	m_temporary = false;
 }
 
 LuaInterface::~LuaInterface()
@@ -5970,8 +5971,10 @@ int32_t LuaInterface::luaGetThingPosition(lua_State* L)
 int32_t LuaInterface::luaCreateCombatObject(lua_State* L)
 {
 	//createCombatObject()
+	//this and the other functions for loading also refuse the per-response interface of
+	//XML NPC script actions: what they make outlives it, and callbacks would point into it
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6019,7 +6022,7 @@ int32_t LuaInterface::luaCreateCombatArea(lua_State* L)
 {
 	//createCombatArea( {area}[, {extArea}])
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6072,7 +6075,7 @@ int32_t LuaInterface::luaCreateConditionObject(lua_State* L)
 	ScriptEnviroment* env = getEnv();
 	if(Condition* condition = Condition::createCondition(CONDITIONID_COMBAT, (ConditionType_t)popNumber(L), ticks, 0, buff, subId))
 	{
-		if(env->getScriptId() != EVENT_ID_LOADING)
+		if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 			lua_pushnumber(L, env->addTempConditionObject(condition));
 		else
 			lua_pushnumber(L, env->addConditionObject(condition));
@@ -6091,7 +6094,7 @@ int32_t LuaInterface::luaSetCombatArea(lua_State* L)
 	//setCombatArea(combat, area)
 	uint32_t areaId = popNumber(L);
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6153,7 +6156,7 @@ int32_t LuaInterface::luaSetCombatParam(lua_State* L)
 	CombatParam_t key = (CombatParam_t)popNumber(L);
 
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6241,7 +6244,7 @@ int32_t LuaInterface::luaSetCombatCallBack(lua_State* L)
 	CallBackParam_t key = (CallBackParam_t)popNumber(L);
 
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6285,7 +6288,7 @@ int32_t LuaInterface::luaSetCombatFormula(lua_State* L)
 {
 	//setCombatFormula(combat, type, mina, minb, maxa, maxb[, minl, maxl[, minm, maxm[, minc[, maxc]]]])
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);

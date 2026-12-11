@@ -1637,6 +1637,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 				case ACTION_SCRIPT:
 				{
 					NpcScript interface;
+					interface.setTemporary();
 					interface.loadFile(getFilePath(FILE_TYPE_OTHER, "npc/lib/npc.lua"));
 					if(interface.reserveEnv())
 					{

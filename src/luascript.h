@@ -267,6 +267,9 @@ class LuaInterface
 		bool loadDirectory(const std::string& dir, Npc* npc = NULL);
 
 		std::string getName() {return m_interfaceName;}
+		//destroyed when its caller returns: what the functions for loading make would outlive it
+		void setTemporary() {m_temporary = true;}
+		bool isTemporary() const {return m_temporary;}
 		std::string getScript(int32_t scriptId);
 		std::string getLastError() const {return m_lastError;}
 
@@ -741,7 +744,7 @@ class LuaInterface
 		static int32_t luaStdSHA512(lua_State* L);
 
 		lua_State* m_luaState;
-		bool m_errors;
+		bool m_errors, m_temporary;
 		std::string m_lastError;
 
 	private:
