@@ -2730,9 +2730,9 @@ void NpcScript::pushState(lua_State* L, NpcState* state)
 	setField(L, "listpname", state->listPluralName);
 	setFieldBool(L, "isidle", state->isIdle);
 
-	setField(L, "n1", state->scriptVars.n1);
-	setField(L, "n2", state->scriptVars.n2);
-	setField(L, "n3", state->scriptVars.n3);
+	setFieldFloat(L, "n1", (double)state->scriptVars.n1);
+	setFieldFloat(L, "n2", (double)state->scriptVars.n2);
+	setFieldFloat(L, "n3", (double)state->scriptVars.n3);
 
 	setFieldBool(L, "b1", state->scriptVars.b1);
 	setFieldBool(L, "b2", state->scriptVars.b2);
