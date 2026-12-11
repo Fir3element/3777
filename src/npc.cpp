@@ -1471,9 +1471,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					const ItemType& iit = Item::items[npcState->itemId];
 					if(iit.id != 0)
 					{
-						uint32_t moneyCount = it->intValue;
+						uint64_t moneyCount = it->intValue;
 						if(it->strValue == "|PRICE|")
-							moneyCount = npcState->price * npcState->amount;
+							moneyCount = (int64_t)npcState->price * npcState->amount;
 
 						int32_t subType = -1;
 						if(iit.hasSubType())
@@ -1496,7 +1496,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					{
 						uint64_t moneyCount = it->intValue;
 						if(it->strValue == "|PRICE|")
-							moneyCount = npcState->price * npcState->amount;
+							moneyCount = (int64_t)npcState->price * npcState->amount;
 
 						int32_t subType = -1;
 						if(iit.hasSubType())
@@ -1535,7 +1535,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 							}
 
 							if(it->strValue == "|PRICE|")
-								moneyCount = npcState->price * delivered;
+								moneyCount = (int64_t)npcState->price * delivered;
 
 							//a fixed price too only when something was handed over
 							if(delivered > 0)
@@ -1590,9 +1590,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 				case ACTION_TAKEMONEY:
 				{
-					uint32_t moneyCount = 0;
+					uint64_t moneyCount = 0;
 					if(it->strValue == "|PRICE|")
-						moneyCount = npcState->price * npcState->amount;
+						moneyCount = (int64_t)npcState->price * npcState->amount;
 					else
 						moneyCount = it->intValue;
 
@@ -1602,9 +1602,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 				case ACTION_GIVEMONEY:
 				{
-					uint32_t moneyCount = 0;
+					uint64_t moneyCount = 0;
 					if(it->strValue == "|PRICE|")
-						moneyCount = npcState->price * npcState->amount;
+						moneyCount = (int64_t)npcState->price * npcState->amount;
 					else
 						moneyCount = it->intValue;
 
@@ -2079,7 +2079,7 @@ const NpcResponse* Npc::getResponse(const ResponseList& list, const Player* play
 
 			if(hasBitSet(RESPOND_LOWMONEY, params))
 			{
-				if(g_game.getMoney(player) >= (uint64_t)(npcState->price * npcState->amount))
+				if(g_game.getMoney(player) >= (uint64_t)((int64_t)npcState->price * npcState->amount))
 					continue;
 
 				++matchCount;
@@ -2390,7 +2390,7 @@ std::string Npc::formatResponse(Creature* creature, const NpcState* npcState, co
 	std::string responseString = response->getText();
 
 	std::stringstream ss;
-	ss << npcState->price * npcState->amount;
+	ss << (int64_t)npcState->price * npcState->amount;
 	replaceString(responseString, "|PRICE|", ss.str());
 
 	ss.str("");
