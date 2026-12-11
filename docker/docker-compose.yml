@@ -1,0 +1,43 @@
+# docker compose -f docker/docker-compose.yml up --build
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: theforgottenserver
+      MARIADB_USER: tfs
+      MARIADB_PASSWORD: ${TFS_DB_PASSWORD:-tfs}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+      - ../schemas/mysql.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+  tfs:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TFS_IP: ${TFS_IP:-127.0.0.1}   # address the character list sends to clients
+      TFS_SQL_TYPE: mysql
+      TFS_SQL_HOST: db
+      TFS_SQL_PORT: 3306
+      TFS_SQL_USER: tfs
+      TFS_SQL_PASS: ${TFS_DB_PASSWORD:-tfs}
+      TFS_SQL_DATABASE: theforgottenserver
+    ports:
+      - "7171:7171"
+      - "7172:7172"
+    volumes:
+      - logs:/opt/tfs/data/logs
+    stop_grace_period: 2m   # SIGQUIT saves the world before exiting
+    init: true
+
+volumes:
+  db:
+  logs:
