@@ -661,7 +661,7 @@ if(Modules == nil) then
 			end
 		end
 	
-		module.npcHandler:say('Do you want ' .. keywords[1] .. ' ' .. (addon == 0 and "outfit" or "addon") .. ' for ' .. items .. '?', cid)
+		module.npcHandler:say('Do you want ' .. keywords[1] .. ' ' .. (parameters.addon == 0 and "outfit" or "addon") .. ' for ' .. items .. '?', cid)
 		return true
 
 	end
