@@ -5020,6 +5020,9 @@ void Game::updateCreatureImpassable(Creature* creature)
 
 bool Game::playerInviteToParty(uint32_t playerId, uint32_t invitedId)
 {
+	if(playerId == invitedId)
+		return false;
+
 	Player* player = getPlayerByID(playerId);
 	if(!player || player->isRemoved())
 		return false;
