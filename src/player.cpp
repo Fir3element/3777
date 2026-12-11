@@ -4318,10 +4318,12 @@ void Player::setPromotionLevel(uint32_t pLevel)
 		uint32_t tmpLevel = 0, currentVoc = vocationId;
 		for(uint32_t i = promotionLevel; i < pLevel; ++i)
 		{
-			currentVoc = Vocations::getInstance()->getPromotedVocation(currentVoc);
-			if(!currentVoc)
+			//-1 when the vocation has no promotion
+			int32_t promotedVoc = Vocations::getInstance()->getPromotedVocation(currentVoc);
+			if(promotedVoc <= 0)
 				break;
 
+			currentVoc = promotedVoc;
 			tmpLevel++;
 			Vocation* voc = Vocations::getInstance()->getVocation(currentVoc);
 			if(voc->isPremiumNeeded() && !isPremium() && g_config.getBool(ConfigManager::PREMIUM_FOR_PROMOTION))
