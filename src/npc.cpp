@@ -2686,7 +2686,7 @@ int32_t NpcScript::luaSetNpcState(lua_State* L)
 	Npc* npc = env->getNpc();
 
 	const Player* player = env->getPlayerByUID(popNumber(L));
-	if(player && npc)
+	if(player && npc && lua_gettop(L) > 0 && lua_istable(L, -1))
 	{
 		NpcState* tmp = npc->getState(player);
 		NpcScript::popState(L, tmp);
