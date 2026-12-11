@@ -89,6 +89,8 @@ class Raids
 		bool loaded, started;
 
 		RaidList raidList;
+		//raids dropped by a reload that items or monsters spawned with ref still point to
+		RaidList retiredList;
 		Raid* running;
 
 		uint32_t checkRaidsEvent;

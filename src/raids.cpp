@@ -180,8 +180,29 @@ void Raids::clear()
 	loaded = started = false;
 
 	running = NULL;
+	for(RaidList::iterator it = retiredList.begin(); it != retiredList.end();)
+	{
+		if((*it)->hasRef())
+			++it;
+		else
+		{
+			delete (*it);
+			it = retiredList.erase(it);
+		}
+	}
+
 	for(RaidList::iterator it = raidList.begin(); it != raidList.end(); ++it)
-		delete (*it);
+	{
+		//items and monsters spawned with ref call unRef() on their raid when they go
+		//away: keep such a raid, out of the list and without events, until they are gone
+		if((*it)->hasRef())
+		{
+			(*it)->stopEvents();
+			retiredList.push_back(*it);
+		}
+		else
+			delete (*it);
+	}
 
 	raidList.clear();
 	ScriptEvent::m_interface.reInitState();
