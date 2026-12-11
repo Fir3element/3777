@@ -160,10 +160,10 @@ std::string DatabaseSQLite::escapeString(const std::string& s)
 	if(!s.size())
 		return std::string("''");
 
-	// the worst case is 2n + 3
+	// the worst case is 2n + 3: every character a quote, the two around it and the end
 	char* output = new char[s.length() * 2 + 3];
 	// quotes escaped string and frees temporary buffer
-	sqlite3_snprintf(s.length() * 2 + 1, output, "%Q", s.c_str());
+	sqlite3_snprintf(s.length() * 2 + 3, output, "%Q", s.c_str());
 
 	std::string r(output);
 	delete[] output;
