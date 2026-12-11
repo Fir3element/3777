@@ -190,6 +190,8 @@ int32_t getch()
 	return ch; 
 }
 
+//the handler runs on whichever thread the signal interrupts: everything that
+//touches the game goes through the dispatcher, like the rest of the game logic
 void signalHandler(int32_t sig)
 {
 	switch(sig)
@@ -200,11 +202,13 @@ void signalHandler(int32_t sig)
 			break;
 
 		case SIGTRAP:
-			g_game.cleanMap();
+			Dispatcher::getInstance().addTask(createTask(
+				boost::bind(&Game::cleanMap, &g_game)));
 			break;
 
 		case SIGCHLD:
-			g_game.proceduralRefresh();
+			Dispatcher::getInstance().addTask(createTask(
+				boost::bind(&Game::proceduralRefresh, &g_game, (RefreshTiles::iterator*)NULL)));
 			break;
 
 		case SIGUSR1:
@@ -213,7 +217,8 @@ void signalHandler(int32_t sig)
 			break;
 
 		case SIGUSR2:
-			g_game.setGameState(GAMESTATE_NORMAL);
+			Dispatcher::getInstance().addTask(createTask(
+				boost::bind(&Game::setGameState, &g_game, GAMESTATE_NORMAL)));
 			break;
 
 		case SIGCONT:
