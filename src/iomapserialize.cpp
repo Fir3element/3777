@@ -64,7 +64,8 @@ bool IOMapSerialize::updateAuctions(Map* map)
 	DBQuery query;
 
 	time_t now = time(NULL);
-	query << "SELECT `house_id`, `player_id`, `bid` FROM `house_auctions` WHERE `endtime` < " << now;
+	query << "SELECT `house_id`, `player_id`, `bid` FROM `house_auctions` WHERE `endtime` < " << now
+		<< " AND `world_id` = " << g_config.getNumber(ConfigManager::WORLD_ID);
 
 	DBResult* result;
 	if(!(result = db->storeQuery(query.str())))
@@ -113,7 +114,8 @@ bool IOMapSerialize::updateAuctions(Map* map)
 
 		//the auction goes in the same transaction as the house row that replaces it
 		query.str("");
-		query << "DELETE FROM `house_auctions` WHERE `house_id` = " << it->house;
+		query << "DELETE FROM `house_auctions` WHERE `house_id` = " << it->house
+			<< " AND `world_id` = " << g_config.getNumber(ConfigManager::WORLD_ID);
 
 		DBTransaction trans(db);
 		if(!trans.begin() || !db->query(query.str()) || !saveHouse(db, house) || !trans.commit())
