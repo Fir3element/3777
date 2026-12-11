@@ -911,10 +911,12 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 	DBInsert query_insert(db);
 
 	query_insert.setQuery("INSERT INTO `player_spells` (`player_id`, `name`) VALUES ");
+	//rows holding text are built in the stream: an escaped value has no length limit
+	query.str("");
 	for(LearnedInstantSpellList::const_iterator it = player->learnedInstantSpellList.begin(); it != player->learnedInstantSpellList.end(); ++it)
 	{
-		sprintf(buffer, "%d, %s", player->getGUID(), db->escapeString(*it).c_str());
-		if(!query_insert.addRow(buffer))
+		query << player->getGUID() << ", " << db->escapeString(*it);
+		if(!query_insert.addRow(query))
 			return false;
 	}
 
@@ -974,10 +976,11 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 
 	player->generateReservedStorage();
 	query_insert.setQuery("INSERT INTO `player_storage` (`player_id`, `key`, `value`) VALUES ");
+	query.str("");
 	for(StorageMap::const_iterator cit = player->getStorageBegin(); cit != player->getStorageEnd(); ++cit)
 	{
-		sprintf(buffer, "%u, %u, %s", player->getGUID(), cit->first, db->escapeString(cit->second).c_str());
-		if(!query_insert.addRow(buffer))
+		query << player->getGUID() << ", " << cit->first << ", " << db->escapeString(cit->second);
+		if(!query_insert.addRow(query))
 			return false;
 	}
 
