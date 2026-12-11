@@ -42,7 +42,12 @@ bool IOBan::isIpBanished(uint32_t ip, uint32_t mask/* = 0xFFFFFFFF*/) const
 		{
 			int32_t expires = result->getDataLong("expires");
 			if(expires > 0 && expires <= (int32_t)time(NULL))
-				removeIpBanishment(value, param);
+			{
+				//only this row: another one for the same address may still run
+				DBQuery update;
+				update << "UPDATE `bans` SET `active` = 0 WHERE `id` = " << result->getDataInt("id") << ";";
+				db->query(update.str());
+			}
 			else if(!ret)
 				ret = true;
 		}
@@ -79,20 +84,26 @@ bool IOBan::isAccountBanished(uint32_t account, uint32_t playerId/* = 0*/) const
 	DBResult* result;
 
 	DBQuery query;
-	query << "SELECT `expires` FROM `bans` WHERE `type` = " << BAN_ACCOUNT << " AND `value` = " << account;
+	query << "SELECT `id` FROM `bans` WHERE `type` = " << BAN_ACCOUNT << " AND `value` = " << account;
 	if(playerId > 0)
 		query << " AND `param` = " << playerId;
 
-	query << " AND `active` = 1 LIMIT 1";
-	if(!(result = db->storeQuery(query.str())))
-		return false;
-
-	const int32_t expires = result->getDataInt("expires");
-	result->free();
-	if(expires <= 0 || expires > (int32_t)time(NULL))
+	//a running one, not just the first active row: an expired one may still be marked active
+	query << " AND `active` = 1 AND (`expires` > " << time(NULL) << " OR `expires` <= 0) LIMIT 1";
+	if((result = db->storeQuery(query.str())))
+	{
+		result->free();
 		return true;
+	}
 
-	removeAccountBanishment(account);
+	//clear the expired ones only
+	query.str("");
+	query << "UPDATE `bans` SET `active` = 0 WHERE `type` = " << BAN_ACCOUNT << " AND `value` = " << account;
+	if(playerId > 0)
+		query << " AND `param` = " << playerId;
+
+	query << " AND `active` = 1 AND `expires` > 0 AND `expires` <= " << time(NULL) << ";";
+	db->query(query.str());
 	return false;
 }
 
@@ -200,8 +211,9 @@ bool IOBan::removeIpBanishment(uint32_t ip, uint32_t mask/* = 0xFFFFFFFF*/) cons
 	Database* db = Database::getInstance();
 	DBQuery query;
 
+	//every active row, not one (LIMIT 1 on MySQL)
 	query << "UPDATE `bans` SET `active` = 0 WHERE `value` = " << ip << " AND `param` = " << mask
-		<< " AND `type` = " << BAN_IP << " AND `active` = 1" << db->getUpdateLimiter();
+		<< " AND `type` = " << BAN_IP << " AND `active` = 1;";
 	return db->query(query.str());
 }
 
@@ -210,8 +222,9 @@ bool IOBan::removePlayerBanishment(uint32_t guid, PlayerBan_t type) const
 	Database* db = Database::getInstance();
 	DBQuery query;
 
+	//every active row, not one (LIMIT 1 on MySQL)
 	query << "UPDATE `bans` SET `active` = 0 WHERE `value` = " << guid << " AND `param` = " << type
-		<< " AND `type` = " << BAN_PLAYER << " AND `active` = 1" << db->getUpdateLimiter();
+		<< " AND `type` = " << BAN_PLAYER << " AND `active` = 1;";
 	return db->query(query.str());
 }
 
@@ -231,7 +244,8 @@ bool IOBan::removeAccountBanishment(uint32_t account, uint32_t playerId/* = 0*/)
 	if(playerId > 0)
 		query << " AND `param` = " << playerId;
 
-	query << " AND `type` = " << BAN_ACCOUNT << " AND `active` = 1" << db->getUpdateLimiter();
+	//every active row, not one (LIMIT 1 on MySQL)
+	query << " AND `type` = " << BAN_ACCOUNT << " AND `active` = 1;";
 	return db->query(query.str());
 }
 
