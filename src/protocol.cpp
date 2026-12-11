@@ -77,16 +77,18 @@ void Protocol::onRecvMessage(NetworkMessage& msg)
 
 OutputMessage_ptr Protocol::getOutputBuffer()
 {
-	if(m_outputBuffer)
+	//past half of the buffer, the next packets go into a new message, so that they
+	//are not cut at the end; the old one stays queued and is sent first
+	if(m_outputBuffer && m_outputBuffer->size() < NETWORK_MAX_SIZE / 2)
 		return m_outputBuffer;
 
 	if(m_connection)
 	{
-		m_outputBuffer = OutputMessagePool::getInstance()->getOutputMessage(this);
-		return m_outputBuffer;
+		if(OutputMessage_ptr msg = OutputMessagePool::getInstance()->getOutputMessage(this))
+			m_outputBuffer = msg;
 	}
 
-	return OutputMessage_ptr();
+	return m_outputBuffer;
 }
 
 void Protocol::releaseProtocol()
