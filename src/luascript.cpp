@@ -109,17 +109,20 @@ void ScriptEnviroment::reset()
 
 	m_realPos = Position();
 	m_interface = NULL;
-	for(TempItemListMap::iterator mit = m_tempItems.begin(); mit != m_tempItems.end(); ++mit)
+	//only this environment's items: a script running inside another one (a movement
+	//event of a teleport) ends first, and the outer script still uses its items
+	TempItemListMap::iterator mit = m_tempItems.find(this);
+	if(mit != m_tempItems.end())
 	{
-		ItemList itemList = mit->second;
-		for(ItemList::iterator it = itemList.begin(); it != itemList.end(); ++it)
+		for(ItemList::iterator it = mit->second.begin(); it != mit->second.end(); ++it)
 		{
 			if((*it)->getParent() == VirtualCylinder::virtualCylinder)
 				g_game.freeThing(*it);
 		}
+
+		m_tempItems.erase(mit);
 	}
 
-	m_tempItems.clear();
 	for(DBResultMap::iterator it = m_tempResults.begin(); it != m_tempResults.end(); ++it)
 	{
 		if(it->second)
