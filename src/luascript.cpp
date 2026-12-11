@@ -8658,7 +8658,8 @@ int32_t LuaInterface::luaAddEvent(lua_State* L)
 	}
 
 	int32_t parameters = lua_gettop(L);
-	if(!lua_isfunction(L, -parameters)) //-parameters means the first parameter from left to right
+	//the callback and the delay are needed, else the delay pop takes the callback
+	if(parameters < 2 || !lua_isfunction(L, -parameters)) //-parameters means the first parameter from left to right
 	{
 		errorEx("Callback parameter should be a function.");
 		lua_pushboolean(L, false);
