@@ -1,0 +1,30 @@
+{
+  "name": "theforgottenserver",
+  "version-string": "0.4",
+  "description": "The Forgotten Server 0.4 (rev 3777), OpenTibia server for client 8.60",
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
+  "dependencies": [
+    "boost-any",
+    "boost-asio",
+    "boost-bind",
+    "boost-config",
+    "boost-filesystem",
+    "boost-foreach",
+    "boost-function",
+    "boost-pool",
+    "boost-regex",
+    "boost-smart-ptr",
+    "boost-system",
+    "boost-thread",
+    "boost-tokenizer",
+    "boost-unordered",
+    "boost-utility",
+    "gmp",
+    "libmariadb",
+    "libxml2",
+    "luajit",
+    "openssl",
+    "sqlite3",
+    "zlib"
+  ]
+}
