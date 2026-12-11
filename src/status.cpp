@@ -24,6 +24,7 @@
 #include "connection.h"
 #include "networkmessage.h"
 #include "outputmessage.h"
+#include "dispatcher.h"
 
 #include "configmanager.h"
 #include "game.h"
@@ -53,21 +54,15 @@ void ProtocolStatus::onRecvFirstMessage(NetworkMessage& msg)
 		{
 			if(msg.getString(false, 4) == "info")
 			{
-				if(OutputMessage_ptr output = OutputMessagePool::getInstance()->getOutputMessage(this, false))
-				{
-					TRACK_MESSAGE(output);
-					if(Status* status = Status::getInstance())
-					{
-						bool sendPlayers = false;
-						if(msg.size() > msg.position())
-							sendPlayers = msg.get<char>() == 0x01;
+				bool sendPlayers = false;
+				if(msg.size() > msg.position())
+					sendPlayers = msg.get<char>() == 0x01;
 
-						output->putString(status->getStatusString(sendPlayers), false);
-					}
-
-					setRawMessages(true); // we dont want the size header, nor encryption
-					OutputMessagePool::getInstance()->send(output);
-				}
+				// the player list belongs to the dispatcher thread
+				addRef();
+				Dispatcher::getInstance().addTask(createTask(boost::bind(
+					&ProtocolStatus::sendStatusString, this, sendPlayers)));
+				return;
 			}
 
 			break;
@@ -76,16 +71,14 @@ void ProtocolStatus::onRecvFirstMessage(NetworkMessage& msg)
 		case 0x01:
 		{
 			uint32_t requestedInfo = msg.get<uint16_t>(); //Only a Byte is necessary, though we could add new infos here
-			if(OutputMessage_ptr output = OutputMessagePool::getInstance()->getOutputMessage(this, false))
-			{
-				TRACK_MESSAGE(output);
-				if(Status* status = Status::getInstance())
-					status->getInfo(requestedInfo, output, msg);
+			std::string characterName;
+			if(requestedInfo & REQUEST_PLAYER_STATUS_INFO)
+				characterName = msg.getString();
 
-				OutputMessagePool::getInstance()->send(output);
-			}
-
-			break;
+			addRef();
+			Dispatcher::getInstance().addTask(createTask(boost::bind(
+				&ProtocolStatus::sendInfo, this, requestedInfo, characterName)));
+			return;
 		}
 
 		default:
@@ -93,6 +86,37 @@ void ProtocolStatus::onRecvFirstMessage(NetworkMessage& msg)
 	}
 
 	getConnection()->close();
+}
+
+void ProtocolStatus::sendStatusString(bool sendPlayers)
+{
+	if(OutputMessage_ptr output = OutputMessagePool::getInstance()->getOutputMessage(this, false))
+	{
+		TRACK_MESSAGE(output);
+		output->putString(Status::getInstance()->getStatusString(sendPlayers), false);
+		setRawMessages(true); // we dont want the size header, nor encryption
+		OutputMessagePool::getInstance()->send(output);
+	}
+
+	if(Connection_ptr connection = getConnection())
+		connection->close();
+
+	unRef();
+}
+
+void ProtocolStatus::sendInfo(uint32_t requestedInfo, const std::string& characterName)
+{
+	if(OutputMessage_ptr output = OutputMessagePool::getInstance()->getOutputMessage(this, false))
+	{
+		TRACK_MESSAGE(output);
+		Status::getInstance()->getInfo(requestedInfo, output, characterName);
+		OutputMessagePool::getInstance()->send(output);
+	}
+
+	if(Connection_ptr connection = getConnection())
+		connection->close();
+
+	unRef();
 }
 
 void ProtocolStatus::deleteProtocolTask()
@@ -198,7 +222,7 @@ std::string Status::getStatusString(bool sendPlayers) const
 	return xml;
 }
 
-void Status::getInfo(uint32_t requestedInfo, OutputMessage_ptr output, NetworkMessage& msg) const
+void Status::getInfo(uint32_t requestedInfo, OutputMessage_ptr output, const std::string& characterName) const
 {
 	if(requestedInfo & REQUEST_BASIC_SERVER_INFO)
 	{
@@ -271,10 +295,8 @@ void Status::getInfo(uint32_t requestedInfo, OutputMessage_ptr output, NetworkMe
 	if(requestedInfo & REQUEST_PLAYER_STATUS_INFO)
 	{
 		output->put<char>(0x22);
-		const std::string name = msg.getString();
-
 		Player* p = NULL;
-		if(g_game.getPlayerByNameWildcard(name, p) == RET_NOERROR && !p->isGhost())
+		if(g_game.getPlayerByNameWildcard(characterName, p) == RET_NOERROR && !p->isGhost())
 			output->put<char>(0x01);
 		else
 			output->put<char>(0x00);

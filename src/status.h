@@ -60,6 +60,9 @@ class ProtocolStatus : public Protocol
 		enum {hasChecksum = false};
 		static const char* protocolName() {return "status protocol";}
 
+		void sendStatusString(bool sendPlayers);
+		void sendInfo(uint32_t requestedInfo, const std::string& characterName);
+
 	protected:
 		static IpConnectMap ipConnectMap;
 		virtual void deleteProtocolTask();
@@ -76,7 +79,7 @@ class Status
 		}
 
 		std::string getStatusString(bool sendPlayers) const;
-		void getInfo(uint32_t requestedInfo, OutputMessage_ptr output, NetworkMessage& msg) const;
+		void getInfo(uint32_t requestedInfo, OutputMessage_ptr output, const std::string& characterName) const;
 
 		uint32_t getUptime() const {return (OTSYS_TIME() - m_start) / 1000;}
 		int64_t getStart() const {return m_start;}
