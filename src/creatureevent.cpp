@@ -129,7 +129,8 @@ uint32_t CreatureEvents::executeMoveItems(Creature* actor, Item* item, const Pos
 	// fire global event if is registered
 	for(CreatureEventList::iterator it = m_creatureEvents.begin(); it != m_creatureEvents.end(); ++it)
 	{
-		if((*it)->getEventType() == CREATURE_EVENT_MOVEITEM)
+		//an event whose script did not load again on a reload has no script to run
+		if((*it)->getEventType() == CREATURE_EVENT_MOVEITEM && (*it)->isLoaded())
         {
 			if(!(*it)->executeMoveItem(actor, item, frompos, pos))
 				return 0;
