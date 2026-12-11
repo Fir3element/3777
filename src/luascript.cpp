@@ -10045,6 +10045,14 @@ int32_t LuaInterface::luaDoItemSetAttribute(lua_State* L)
 		else
 			item->setAttribute(key, boost::any_cast<int32_t>(value));
 	}
+	else if(key == "uid")
+	{
+		//a string or a fraction is no unique id, and as an attribute it would hide the
+		//id the item is registered with
+		errorEx("Value for protected key \"uid\" must be in range of 1000 to 65535");
+		lua_pushboolean(L, false);
+		return 1;
+	}
 	else
 		item->setAttribute(key, value);
 

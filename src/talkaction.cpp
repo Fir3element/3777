@@ -939,13 +939,26 @@ bool TalkAction::thingProporties(Creature* creature, const std::string&, const s
 			if(action == "set")
 			{
 				std::string key = parseParams(it, tokens.end()), value = parseParams(it, tokens.end());
-				if(atoi(value.c_str()) || value == "0")
+				if(key == "uid")
+				{
+					//as "/attr uid": a plain attribute would leave the id's registration pointing
+					//to the item after it is gone
+					int32_t tmp = atoi(value.c_str());
+					if(tmp >= 1000 && tmp <= 0xFFFF)
+						item->setUniqueId(tmp);
+				}
+				else if(atoi(value.c_str()) || value == "0")
 					item->setAttribute(key, atoi(value.c_str()));
 				else
 					item->setAttribute(key, value);
 			}
 			else if(action == "erase" || action == "remove")
-				item->eraseAttribute(parseParams(it, tokens.end()));
+			{
+				//the unique id is protected, as in doItemEraseAttribute()
+				std::string key = parseParams(it, tokens.end());
+				if(key != "uid")
+					item->eraseAttribute(key);
+			}
 			else if(action == "action" || action == "actionid" || action == "aid")
 			{
 				int32_t tmp = atoi(parseParams(it, tokens.end()).c_str());
