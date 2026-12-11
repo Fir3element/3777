@@ -1012,12 +1012,7 @@ bool ScriptEvent::executeEvent() const
 		ScriptEnviroment* env = m_interface.getEnv();
 		if(m_scripted == EVENT_SCRIPT_BUFFER)
 		{
-			bool result = true;
-			if(m_interface.executeBuffer(m_scriptData))
-			{
-				lua_State* L = m_interface.getState();
-				result = m_interface.getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface.executeBuffer(m_scriptData) != 0;
 
 			m_interface.releaseEnv();
 			return result;

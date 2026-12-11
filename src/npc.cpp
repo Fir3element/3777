@@ -1697,7 +1697,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << "}" << std::endl;
 
 						scriptstream << it->strValue;
-						if(interface.executeBuffer(scriptstream.str(), this))
+						if(interface.executeBuffer(scriptstream.str(), this) != -1)
 						{
 							readNpcState(interface.getState(), npcState);
 							if(capAmount)

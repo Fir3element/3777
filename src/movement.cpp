@@ -1179,12 +1179,7 @@ uint32_t MoveEvent::executeStep(Creature* actor, Creature* creature, Item* item,
 			scriptstream << "local actor = " << env->addThing(actor) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->executeBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1251,12 +1246,7 @@ bool MoveEvent::executeEquip(Player* player, Item* item, slots_t slot, bool bool
 			scriptstream << "local boolean = " << (boolean ? "true" : "false") << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->executeBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1320,12 +1310,7 @@ uint32_t MoveEvent::executeAddRemItem(Creature* actor, Item* item, Item* tileIte
 			scriptstream << "local cid = " << env->addThing(actor) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->executeBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;

@@ -758,31 +758,41 @@ bool LuaInterface::loadBuffer(const std::string& text, Npc* npc/* = NULL*/)
 	return true;
 }
 
-bool LuaInterface::executeBuffer(const std::string& text, Npc* npc/* = NULL*/)
+int32_t LuaInterface::executeBuffer(const std::string& text, Npc* npc/* = NULL*/)
 {
-	//runs an event's buffer script in the environment the event reserved and filled
+	//runs an event's buffer script in the environment the event reserved and filled;
+	//_result is a global, so keep the value of a buffer script this one runs inside
+	lua_getglobal(m_luaState, "_result");
+	int32_t outerResult = luaL_ref(m_luaState, LUA_REGISTRYINDEX);
+	lua_pushnil(m_luaState);
+	lua_setglobal(m_luaState, "_result");
+
+	//1 or 0 for _result (true when the script leaves it unset), -1 when the script did not run
+	int32_t result = -1;
 	int32_t ret = luaL_loadbuffer(m_luaState, text.c_str(), text.length(), "LuaInterface::loadBuffer");
 	if(ret)
 	{
 		m_lastError = popString(m_luaState);
 		error(NULL, m_lastError);
-		return false;
 	}
-
-	m_loadingFile = text;
-	ScriptEnviroment* env = getEnv();
-	env->setScriptId(EVENT_ID_LOADING, this);
-	if(npc)
-		env->setNpc(npc);
-
-	ret = lua_pcall(m_luaState, 0, 0, 0);
-	if(ret)
+	else
 	{
-		error(NULL, popString(m_luaState));
-		return false;
+		m_loadingFile = text;
+		ScriptEnviroment* env = getEnv();
+		env->setScriptId(EVENT_ID_LOADING, this);
+		if(npc)
+			env->setNpc(npc);
+
+		if(lua_pcall(m_luaState, 0, 0, 0))
+			error(NULL, popString(m_luaState));
+		else
+			result = getGlobalBool(m_luaState, "_result", true) ? 1 : 0;
 	}
 
-	return true;
+	lua_rawgeti(m_luaState, LUA_REGISTRYINDEX, outerResult);
+	luaL_unref(m_luaState, LUA_REGISTRYINDEX, outerResult);
+	lua_setglobal(m_luaState, "_result");
+	return result;
 }
 
 bool LuaInterface::loadFile(const std::string& file, Npc* npc/* = NULL*/)
