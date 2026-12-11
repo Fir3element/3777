@@ -109,7 +109,7 @@ bool Raids::parseRaidNode(xmlNodePtr raidNode, bool checkDuplicate, FileType_t p
 				continue;
 			}
 
-			if(running == *it)
+			if(running == *it && !(*it)->isBlocking())
 			{
 				//interrupted: counts as ended now, as resetRaid() does
 				running = NULL;
@@ -201,7 +201,11 @@ void Raids::clear()
 	checkRaidsEvent = lastRaidEnd = 0;
 	loaded = started = false;
 
-	running = NULL;
+	//a block raid whose items or monsters are still out keeps blocking, also the copy
+	//of it loaded next; it is kept below, and unRef() ends it when they are gone
+	if(running && !running->isBlocking())
+		running = NULL;
+
 	for(RaidList::iterator it = retiredList.begin(); it != retiredList.end();)
 	{
 		if((*it)->hasRef())
