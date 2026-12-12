@@ -45,6 +45,10 @@ class OutputMessage : public NetworkMessage, boost::noncopyable
 		char* getOutputBuffer() {return (char*)&m_buffer[m_outputBufferStart];}
 		uint64_t getFrame() const {return m_frame;}
 
+		//set when the protocol moved on to a new message: nothing more goes into this one
+		bool isComplete() const {return m_complete;}
+		void setComplete() {m_complete = true;}
+
 		void writeMessageLength() {addHeader((uint16_t)(m_size));}
 		void addCryptoHeader(bool addChecksum)
 		{
@@ -106,6 +110,7 @@ class OutputMessage : public NetworkMessage, boost::noncopyable
 			setConnection(Connection_ptr());
 			setProtocol(NULL);
 			m_frame = 0;
+			m_complete = false;
 
 			//allocate enough size for headers:
 			// 2 bytes for unencrypted message
@@ -134,6 +139,7 @@ class OutputMessage : public NetworkMessage, boost::noncopyable
 		OutputMessageState m_state;
 		uint64_t m_frame;
 		uint32_t m_outputBufferStart;
+		bool m_complete;
 };
 
 typedef boost::shared_ptr<OutputMessage> OutputMessage_ptr;

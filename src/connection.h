@@ -115,7 +115,7 @@ class Connection : public boost::enable_shared_from_this<Connection>, boost::non
 		Connection(boost::asio::ip::tcp::socket* socket, boost::asio::io_context& io_service, ServicePort_ptr servicePort):
 			m_socket(socket), m_readTimer(io_service), m_writeTimer(io_service), m_service(io_service), m_servicePort(servicePort)
 		{
-			m_refCount = m_pendingWrite = m_pendingRead = 0;
+			m_refCount = m_pendingWrite = m_pendingRead = m_queuedMessages = 0;
 			m_connectionState = CONNECTION_STATE_OPEN;
 			m_receivedFirst = m_writeError = m_readError = false;
 			m_protocol = NULL;
@@ -143,6 +143,8 @@ class Connection : public boost::enable_shared_from_this<Connection>, boost::non
 
 		bool send(OutputMessage_ptr msg);
 		void close();
+
+		void onMessageDequeued();
 
 		int32_t addRef() {return ++m_refCount;}
 		int32_t unRef() {return --m_refCount;}
@@ -180,7 +182,7 @@ class Connection : public boost::enable_shared_from_this<Connection>, boost::non
 		ServicePort_ptr m_servicePort;
 		bool m_receivedFirst, m_writeError, m_readError;
 
-		int32_t m_pendingWrite, m_pendingRead;
+		int32_t m_pendingWrite, m_pendingRead, m_queuedMessages;
 		ConnectionState_t m_connectionState;
 		uint32_t m_refCount;
 

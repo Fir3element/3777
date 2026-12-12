@@ -768,13 +768,24 @@ void Creature::dropCorpse(DeathList deathList)
 	if(!corpse)
 		return;
 
-	corpse->setParent(NULL);
-	if(deny)
-		return;
+	//a death event may have placed the corpse (doTileAddItemEx) or removed it: it is
+	//not ours to place or release then
+	const bool placed = corpse->getParent() != VirtualCylinder::virtualCylinder;
+	if(!placed)
+		corpse->setParent(NULL);
 
 	Tile* tile = getTile();
-	if(!tile)
+	if(deny || !tile)
+	{
+		//no corpse: released (a decay a death event started holds its own reference);
+		//one a death event placed still decays
+		if(!placed)
+			g_game.freeThing(corpse);
+		else if(!corpse->isRemoved())
+			g_game.startDecay(corpse);
+
 		return;
+	}
 
 	Item* splash = NULL;
 	switch(getRace())
@@ -791,13 +802,36 @@ void Creature::dropCorpse(DeathList deathList)
 			break;
 	}
 
+	//a tile holding 0xFFFF items refuses even with FLAG_NOLIMIT: nothing else frees them
 	if(splash)
 	{
-		g_game.internalAddItem(NULL, tile, splash, INDEX_WHEREEVER, FLAG_NOLIMIT);
-		g_game.startDecay(splash);
+		if(g_game.internalAddItem(NULL, tile, splash, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
+			g_game.startDecay(splash);
+		else
+			delete splash;
 	}
 
-	g_game.internalAddItem(NULL, tile, corpse, INDEX_WHEREEVER, FLAG_NOLIMIT);
+	if(placed)
+	{
+		if(!corpse->isRemoved())
+		{
+			//loot only on the map: put in a player or a container, it would skip the
+			//player's capacity and the open windows
+			if(corpse->getParent() == corpse->getTile())
+				dropLoot(corpse->getContainer());
+
+			g_game.startDecay(corpse);
+		}
+
+		return;
+	}
+
+	if(g_game.internalAddItem(NULL, tile, corpse, INDEX_WHEREEVER, FLAG_NOLIMIT) != RET_NOERROR)
+	{
+		g_game.freeThing(corpse);
+		return;
+	}
+
 	dropLoot(corpse->getContainer());
 	g_game.startDecay(corpse);
 }

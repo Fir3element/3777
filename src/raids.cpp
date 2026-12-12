@@ -99,10 +99,32 @@ bool Raids::parseRaidNode(xmlNodePtr raidNode, bool checkDuplicate, FileType_t p
 
 	if(checkDuplicate)
 	{
-		for(RaidList::iterator it = raidList.begin(); it != raidList.end(); ++it)
+		//the one loaded before goes: out of the list, and kept, like in clear(), while
+		//items or monsters spawned with ref point to it
+		for(RaidList::iterator it = raidList.begin(); it != raidList.end();)
 		{
-			if((*it)->getName() == name)
+			if((*it)->getName() != name)
+			{
+				++it;
+				continue;
+			}
+
+			if(running == *it && !(*it)->isBlocking())
+			{
+				//interrupted: counts as ended now, as resetRaid() does
+				running = NULL;
+				lastRaidEnd = OTSYS_TIME();
+			}
+
+			if((*it)->hasRef())
+			{
+				(*it)->stopEvents();
+				retiredList.push_back(*it);
+			}
+			else
 				delete *it;
+
+			it = raidList.erase(it);
 		}
 	}
 
@@ -179,9 +201,34 @@ void Raids::clear()
 	checkRaidsEvent = lastRaidEnd = 0;
 	loaded = started = false;
 
-	running = NULL;
+	//a block raid whose items or monsters are still out keeps blocking, also the copy
+	//of it loaded next; it is kept below, and unRef() ends it when they are gone
+	if(running && !running->isBlocking())
+		running = NULL;
+
+	for(RaidList::iterator it = retiredList.begin(); it != retiredList.end();)
+	{
+		if((*it)->hasRef())
+			++it;
+		else
+		{
+			delete (*it);
+			it = retiredList.erase(it);
+		}
+	}
+
 	for(RaidList::iterator it = raidList.begin(); it != raidList.end(); ++it)
-		delete (*it);
+	{
+		//items and monsters spawned with ref call unRef() on their raid when they go
+		//away: keep such a raid, out of the list and without events, until they are gone
+		if((*it)->hasRef())
+		{
+			(*it)->stopEvents();
+			retiredList.push_back(*it);
+		}
+		else
+			delete (*it);
+	}
 
 	raidList.clear();
 	ScriptEvent::m_interface.reInitState();
@@ -585,7 +632,8 @@ bool ItemSpawnEvent::executeEvent() const
 				return false;
 			}
 
-			if(m_raid->usesRef() && m_ref)
+			//merged into a stack on the tile, it is released: nothing left to wait for
+			if(m_raid->usesRef() && m_ref && newItem->getParent())
 			{
 				newItem->setRaid(m_raid);
 				m_raid->addRef();
@@ -608,7 +656,8 @@ bool ItemSpawnEvent::executeEvent() const
 			return false;
 		}
 
-		if(m_raid->usesRef() && m_ref)
+		//merged into a stack on the tile, it is released: nothing left to wait for
+		if(m_raid->usesRef() && m_ref && newItem->getParent())
 		{
 			newItem->setRaid(m_raid);
 			m_raid->addRef();
@@ -963,12 +1012,7 @@ bool ScriptEvent::executeEvent() const
 		ScriptEnviroment* env = m_interface.getEnv();
 		if(m_scripted == EVENT_SCRIPT_BUFFER)
 		{
-			bool result = true;
-			if(m_interface.loadBuffer(m_scriptData))
-			{
-				lua_State* L = m_interface.getState();
-				result = m_interface.getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface.executeBuffer(m_scriptData) != 0;
 
 			m_interface.releaseEnv();
 			return result;

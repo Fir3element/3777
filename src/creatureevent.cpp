@@ -129,7 +129,8 @@ uint32_t CreatureEvents::executeMoveItems(Creature* actor, Item* item, const Pos
 	// fire global event if is registered
 	for(CreatureEventList::iterator it = m_creatureEvents.begin(); it != m_creatureEvents.end(); ++it)
 	{
-		if((*it)->getEventType() == CREATURE_EVENT_MOVEITEM)
+		//an event whose script did not load again on a reload has no script to run
+		if((*it)->getEventType() == CREATURE_EVENT_MOVEITEM && (*it)->isLoaded())
         {
 			if(!(*it)->executeMoveItem(actor, item, frompos, pos))
 				return 0;
@@ -387,12 +388,7 @@ uint32_t CreatureEvent::executeLogin(Player* player)
 			scriptstream << "local cid = " << env->addThing(player) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -401,7 +397,7 @@ uint32_t CreatureEvent::executeLogin(Player* player)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -439,12 +435,7 @@ uint32_t CreatureEvent::executeLogout(Player* player, bool forceLogout)
 			scriptstream << "local forceLogout = " << (forceLogout ? "true" : "false") << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -453,7 +444,7 @@ uint32_t CreatureEvent::executeLogout(Player* player, bool forceLogout)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -496,12 +487,7 @@ uint32_t CreatureEvent::executeChannelJoin(Player* player, uint16_t channelId, U
 				scriptstream << "users:insert(" << env->addThing(it->second) << ")" << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -510,7 +496,7 @@ uint32_t CreatureEvent::executeChannelJoin(Player* player, uint16_t channelId, U
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -562,12 +548,7 @@ uint32_t CreatureEvent::executeChannelLeave(Player* player, uint16_t channelId, 
 				scriptstream << "users:insert(" << env->addThing(it->second) << ")" << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -576,7 +557,7 @@ uint32_t CreatureEvent::executeChannelLeave(Player* player, uint16_t channelId, 
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -627,12 +608,7 @@ uint32_t CreatureEvent::executeAdvance(Player* player, skills_t skill, uint32_t 
 			scriptstream << "local newLevel = " << newLevel << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -641,7 +617,7 @@ uint32_t CreatureEvent::executeAdvance(Player* player, skills_t skill, uint32_t 
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -686,12 +662,7 @@ uint32_t CreatureEvent::executeMailSend(Player* player, Player* receiver, Item* 
 			scriptstream << "local openBox = " << (openBox ? "true" : "false") << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -700,7 +671,7 @@ uint32_t CreatureEvent::executeMailSend(Player* player, Player* receiver, Item* 
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[30];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -745,12 +716,7 @@ uint32_t CreatureEvent::executeMailReceive(Player* player, Player* sender, Item*
 			scriptstream << "local openBox = " << (openBox ? "true" : "false") << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -759,7 +725,7 @@ uint32_t CreatureEvent::executeMailReceive(Player* player, Player* sender, Item*
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[30];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -803,12 +769,7 @@ uint32_t CreatureEvent::executeTradeRequest(Player* player, Player* target, Item
 			env->streamThing(scriptstream, "item", item, env->addThing(item));
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -817,7 +778,7 @@ uint32_t CreatureEvent::executeTradeRequest(Player* player, Player* target, Item
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -859,12 +820,7 @@ uint32_t CreatureEvent::executeTradeAccept(Player* player, Player* target, Item*
 			env->streamThing(scriptstream, "item", item, env->addThing(item));
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -873,7 +829,7 @@ uint32_t CreatureEvent::executeTradeAccept(Player* player, Player* target, Item*
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -917,12 +873,7 @@ uint32_t CreatureEvent::executeLook(Player* player, Thing* thing, const Position
 			scriptstream << "local lookDistance = " << lookDistance << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -931,7 +882,7 @@ uint32_t CreatureEvent::executeLook(Player* player, Thing* thing, const Position
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[30];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -975,12 +926,7 @@ uint32_t CreatureEvent::executeDirection(Creature* creature, Direction old, Dire
 			scriptstream << "local current = " << current << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -989,7 +935,7 @@ uint32_t CreatureEvent::executeDirection(Creature* creature, Direction old, Dire
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[30];
-			sprintf(desc, "%s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1031,12 +977,7 @@ uint32_t CreatureEvent::executeOutfit(Creature* creature, const Outfit_t& old, c
 			env->streamOutfit(scriptstream, "current", current);
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1045,7 +986,7 @@ uint32_t CreatureEvent::executeOutfit(Creature* creature, const Outfit_t& old, c
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[30];
-			sprintf(desc, "%s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1086,12 +1027,7 @@ uint32_t CreatureEvent::executeThink(Creature* creature, uint32_t interval)
 			scriptstream << "local interval = " << interval << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1100,7 +1036,7 @@ uint32_t CreatureEvent::executeThink(Creature* creature, uint32_t interval)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1144,12 +1080,7 @@ uint32_t CreatureEvent::executeStatsChange(Creature* creature, Creature* attacke
 			scriptstream << "local value = " << value << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1158,7 +1089,7 @@ uint32_t CreatureEvent::executeStatsChange(Creature* creature, Creature* attacke
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1204,12 +1135,7 @@ uint32_t CreatureEvent::executeCombatArea(Creature* creature, Tile* tile, bool a
 			scriptstream << "local aggressive = " << (aggressive ? "true" : "false") << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1261,12 +1187,7 @@ uint32_t CreatureEvent::executeCombat(Creature* creature, Creature* target)
 			scriptstream << "local target = " << env->addThing(target) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1315,12 +1236,7 @@ uint32_t CreatureEvent::executeAttack(Creature* creature, Creature* target)
 			scriptstream << "local target = " << env->addThing(target) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1373,12 +1289,7 @@ uint32_t CreatureEvent::executeCast(Creature* creature, Creature* target/* = NUL
 				scriptstream << "nil";
 
 			scriptstream << std::endl << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1440,12 +1351,7 @@ uint32_t CreatureEvent::executeKill(Creature* creature, Creature* target, const 
 			scriptstream << "local war = " << entry.getWar().war << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1499,22 +1405,17 @@ uint32_t CreatureEvent::executeDeath(Creature* creature, Item* corpse, DeathList
 			scriptstream << "local deathList = {}" << std::endl;
 			for(DeathList::iterator it = deathList.begin(); it != deathList.end(); ++it)
 			{
-				scriptstream << "deathList:insert(";
+				scriptstream << "table.insert(deathList, ";
 				if(it->isCreatureKill())
 					scriptstream << env->addThing(it->getKillerCreature());
 				else
-					scriptstream << it->getKillerName();
+					scriptstream << ScriptEnviroment::quoteString(it->getKillerName());
 
 				scriptstream << ")" << std::endl;
 			}
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1523,7 +1424,7 @@ uint32_t CreatureEvent::executeDeath(Creature* creature, Item* corpse, DeathList
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1576,22 +1477,17 @@ uint32_t CreatureEvent::executePrepareDeath(Creature* creature, DeathList deathL
 			scriptstream << "local deathList = {}" << std::endl;
 			for(DeathList::iterator it = deathList.begin(); it != deathList.end(); ++it)
 			{
-				scriptstream << "deathList:insert(";
+				scriptstream << "table.insert(deathList, ";
 				if(it->isCreatureKill())
 					scriptstream << env->addThing(it->getKillerCreature());
 				else
-					scriptstream << it->getKillerName();
+					scriptstream << ScriptEnviroment::quoteString(it->getKillerName());
 
 				scriptstream << ")" << std::endl;
 			}
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1600,7 +1496,7 @@ uint32_t CreatureEvent::executePrepareDeath(Creature* creature, DeathList deathL
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1651,15 +1547,10 @@ uint32_t CreatureEvent::executeTextEdit(Player* player, Item* item, std::string 
 			scriptstream << "local cid = " << env->addThing(player) << std::endl;
 
 			env->streamThing(scriptstream, "item", item, env->addThing(item));
-			scriptstream << "local newText = " << newText.c_str() << std::endl;
+			scriptstream << "local newText = " << ScriptEnviroment::quoteString(newText) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1668,7 +1559,7 @@ uint32_t CreatureEvent::executeTextEdit(Player* player, Item* item, std::string 
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1706,15 +1597,10 @@ uint32_t CreatureEvent::executeReportBug(Player* player, std::string comment)
 			std::stringstream scriptstream;
 
 			scriptstream << "local cid = " << env->addThing(player) << std::endl;
-			scriptstream << "local comment = " << comment.c_str() << std::endl;
+			scriptstream << "local comment = " << ScriptEnviroment::quoteString(comment) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1723,7 +1609,7 @@ uint32_t CreatureEvent::executeReportBug(Player* player, std::string comment)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1763,12 +1649,7 @@ uint32_t CreatureEvent::executePush(Player* player, Creature* target)
 			scriptstream << "local target = " << env->addThing(target) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1817,12 +1698,7 @@ uint32_t CreatureEvent::executeTarget(Creature* creature, Creature* target)
 			scriptstream << "local target = " << env->addThing(target) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1871,12 +1747,7 @@ uint32_t CreatureEvent::executeFollow(Creature* creature, Creature* target)
 			scriptstream << "local target = " << env->addThing(target) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1928,12 +1799,7 @@ uint32_t CreatureEvent::executeMoveItem(Creature* actor, Item* item, const Posit
 			scriptstream << "local cid = " << env->addThing(actor) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1942,7 +1808,7 @@ uint32_t CreatureEvent::executeMoveItem(Creature* actor, Item* item, const Posit
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEventDesc(desc);
 			#endif
 
@@ -1981,15 +1847,10 @@ uint32_t CreatureEvent::executeExtendedOpcode(Creature* creature, uint8_t opcode
 			std::stringstream scriptstream;
 			scriptstream << "local cid = " << env->addThing(creature) << std::endl;
 			scriptstream << "local opcode = " << (int)opcode << std::endl;
-			scriptstream << "local buffer = " << buffer.c_str() << std::endl;
+			scriptstream << "local buffer = " << ScriptEnviroment::quoteString(buffer) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1998,7 +1859,7 @@ uint32_t CreatureEvent::executeExtendedOpcode(Creature* creature, uint8_t opcode
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[35];
-			sprintf(desc, "%s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 

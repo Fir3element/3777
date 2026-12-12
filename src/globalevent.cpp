@@ -311,12 +311,7 @@ int32_t GlobalEvent::executeRecord(uint32_t current, uint32_t old, Player* playe
 			scriptstream << "local cid = " << env->addThing(player) << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -325,7 +320,7 @@ int32_t GlobalEvent::executeRecord(uint32_t current, uint32_t old, Player* playe
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[125];
-			sprintf(desc, "%s - %i to %i (%s)", getName().c_str(), old, current, player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s - %i to %i (%s)", getName().c_str(), old, current, player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -363,12 +358,7 @@ int32_t GlobalEvent::executeEvent()
 				scriptstream << "local time = " << m_interval << std::endl;
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;

@@ -422,7 +422,7 @@ void Weapon::onUsedWeapon(Player* player, Item* item, Tile*) const
 	{
 		player->changeMana(-manaCost);
 		if(!player->hasFlag(PlayerFlag_NotGainMana) && (player->getZone() != ZONE_HARDCORE
-			|| !g_config.getBool(ConfigManager::PVPZONE_ADDMANASPENT)))
+			|| g_config.getBool(ConfigManager::PVPZONE_ADDMANASPENT)))
 			player->addManaSpent(manaCost);
 	}
 
@@ -483,12 +483,7 @@ bool Weapon::executeUseWeapon(Player* player, const LuaVariant& var) const
 			env->streamVariant(scriptstream, "var", var);
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -497,7 +492,7 @@ bool Weapon::executeUseWeapon(Player* player, const LuaVariant& var) const
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[60];
-			sprintf(desc, "onUseWeapon - %s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "onUseWeapon - %s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 

@@ -429,7 +429,7 @@ if(Modules == nil) then
 				module.npcHandler:say('Get out of there with this blood!', cid)
 			end
 		else
-			modulenpcHandler:say('I can only allow premium players to travel there.', cid)
+			module.npcHandler:say('I can only allow premium players to travel there.', cid)
 		end
 
 		module.npcHandler:resetNpc()
@@ -661,7 +661,7 @@ if(Modules == nil) then
 			end
 		end
 	
-		module.npcHandler:say('Do you want ' .. keywords[1] .. ' ' .. (addon == 0 and "outfit" or "addon") .. ' for ' .. items .. '?', cid)
+		module.npcHandler:say('Do you want ' .. keywords[1] .. ' ' .. (parameters.addon == 0 and "outfit" or "addon") .. ' for ' .. items .. '?', cid)
 		return true
 
 	end
@@ -724,7 +724,6 @@ if(Modules == nil) then
 
 							module.npcHandler:say('It was a pleasure to dress you.', cid)
 							OUTFITMODULE_FUNCTION(cid, parent.outfit, parent.addon)
-							doPlayerSetStorageValue(cid, parent.storageId, storage)
 						else
 							module.npcHandler:say('You don\'t have these items!', cid)
 						end
@@ -1220,6 +1219,13 @@ if(Modules == nil) then
 
 		if(subType < 1 or getItemInfo(itemid).stackable) then
 			subType = -1
+		end
+
+		-- doPlayerAddMoney pays 0 to 4294967295 at once: check before the items are removed
+		local total = amount * self.npcHandler.shopItems[itemid].sellPrice
+		if(total < 0 or total > 4294967295) then
+			doPlayerSendDefaultCancel(cid, RETURNVALUE_NOTPOSSIBLE)
+			return false
 		end
 
 		if(doPlayerRemoveItem(cid, itemid, amount, subType, ignoreEquipped)) then

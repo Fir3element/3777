@@ -1133,6 +1133,50 @@ void DatabaseManager::registerDatabaseConfig(std::string config, std::string val
 	db->query(query.str());
 }
 
+//hashes the plain passwords and recovery keys of every account with the encryption set in
+//config.lua, on the first start with it; the key "0" means no recovery key and is kept
+static bool hashAccounts()
+{
+	Database* db = Database::getInstance();
+	//the digests take up to 128 characters (SHA512)
+	if(db->getDatabaseEngine() == DATABASE_ENGINE_MYSQL)
+		db->query("ALTER TABLE `accounts` MODIFY `key` VARCHAR(128) NOT NULL DEFAULT '0';");
+
+	DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;");
+	if(!result)
+		return true;
+
+	//all accounts or none: after a partial conversion the next start would hash the
+	//converted ones twice
+	DBTransaction transaction(db);
+	bool success = transaction.begin();
+	while(success)
+	{
+		std::string password = result->getDataString("password"), key = result->getDataString("key");
+		_encrypt(password, false);
+
+		DBQuery query;
+		query << "UPDATE `accounts` SET `password` = " << db->escapeString(password);
+		if(key != "0")
+		{
+			_encrypt(key, false);
+			query << ", `key` = " << db->escapeString(key);
+		}
+
+		query << " WHERE `id` = " << result->getDataInt("id") << ";";
+		success = db->query(query.str());
+		if(!result->next())
+			break;
+	}
+
+	result->free();
+	if(success && transaction.commit())
+		return true;
+
+	std::clog << "> ERROR: Could not hash the passwords of the accounts, the encryption is left unchanged." << std::endl;
+	return false;
+}
+
 void DatabaseManager::checkEncryption()
 {
 	std::string key;
@@ -1154,23 +1198,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(db->getDatabaseEngine() != DATABASE_ENGINE_MYSQL)
-					{
-						if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-						{
-							do
-							{
-								query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToMD5(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToMD5(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-								db->query(query.str());
-							}
-							while(result->next());
-							result->free();
-						}
-					}
-					else
-						db->query("UPDATE `accounts` SET `password` = MD5(`password`), `key` = MD5(`key`);");
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption updated to MD5." << std::endl;
@@ -1185,23 +1214,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(db->getDatabaseEngine() != DATABASE_ENGINE_MYSQL)
-					{
-						if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-						{
-							do
-							{
-								query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToSHA1(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToSHA1(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-								db->query(query.str());
-							}
-							while(result->next());
-							result->free();
-						}
-					}
-					else
-						db->query("UPDATE `accounts` SET `password` = SHA1(`password`), `key` = SHA1(`key`);");
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA1." << std::endl;
@@ -1216,18 +1230,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-					{
-						do
-						{
-							query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToSHA256(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToSHA256(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-							db->query(query.str());
-						}
-						while(result->next());
-						result->free();
-					}
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA256." << std::endl;
@@ -1242,18 +1246,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					Database* db = Database::getInstance();
-					DBQuery query;
-					if(DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;"))
-					{
-						do
-						{
-							query << "UPDATE `accounts` SET `password` = " << db->escapeString(transformToSHA512(result->getDataString("password"), false)) << ", `key` = " << db->escapeString(transformToSHA512(result->getDataString("key"), false)) << " WHERE `id` = " << result->getDataInt("id") << ";";
-							db->query(query.str());
-						}
-						while(result->next());
-						result->free();
-					}
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA512." << std::endl;
@@ -1404,62 +1398,62 @@ void DatabaseManager::checkTriggers()
 				"CREATE TRIGGER `oncreate_guilds` \
 AFTER INSERT ON `guilds` \
 BEGIN \
-	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES (`Leader`, 3, NEW.`id`);\
-	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES (`Vice-Leader`, 2, NEW.`id`);\
-	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES (`Member`, 1, NEW.`id`);\
+	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES ('Leader', 3, NEW.`id`); \
+	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES ('Vice-Leader', 2, NEW.`id`); \
+	INSERT INTO `guild_ranks` (`name`, `level`, `guild_id`) VALUES ('Member', 1, NEW.`id`); \
 END;",
 
-				"CREATE TRIGGER `oncreate_players`\
-AFTER INSERT\
-ON `players`\
-BEGIN\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 0, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 1, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 2, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 3, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 4, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 5, 10);\
-	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 6, 10);\
+				"CREATE TRIGGER `oncreate_players` \
+AFTER INSERT \
+ON `players` \
+BEGIN \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 0, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 1, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 2, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 3, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 4, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 5, 10); \
+	INSERT INTO `player_skills` (`player_id`, `skillid`, `value`) VALUES (NEW.`id`, 6, 10); \
 END;",
-				"CREATE TRIGGER `ondelete_accounts`\
-BEFORE DELETE\
-ON `accounts`\
-FOR EACH ROW\
-BEGIN\
-	DELETE FROM `players` WHERE `account_id` = OLD.`id`;\
-	DELETE FROM `account_viplist` WHERE `account_id` = OLD.`id`;\
-	DELETE FROM `bans` WHERE `type` IN (3, 4) AND `value` = OLD.`id`;\
+				"CREATE TRIGGER `ondelete_accounts` \
+BEFORE DELETE \
+ON `accounts` \
+FOR EACH ROW \
+BEGIN \
+	DELETE FROM `players` WHERE `account_id` = OLD.`id`; \
+	DELETE FROM `account_viplist` WHERE `account_id` = OLD.`id`; \
+	DELETE FROM `bans` WHERE `type` IN (3, 4) AND `value` = OLD.`id`; \
 END;",
 
-				"CREATE TRIGGER `ondelete_players`\
-BEFORE DELETE\
-ON `players`\
-FOR EACH ROW\
-BEGIN\
-	SELECT RAISE(ROLLBACK, 'DELETE on table `players` violates foreign: `ownerid` from table `guilds`')\
-	WHERE (SELECT `id` FROM `guilds` WHERE `ownerid` = OLD.`id`) IS NOT NULL;\
+				"CREATE TRIGGER `ondelete_players` \
+BEFORE DELETE \
+ON `players` \
+FOR EACH ROW \
+BEGIN \
+	SELECT RAISE(ROLLBACK, 'DELETE on table `players` violates foreign: `ownerid` from table `guilds`') \
+	WHERE (SELECT `id` FROM `guilds` WHERE `ownerid` = OLD.`id`) IS NOT NULL; \
 \
-	DELETE FROM `account_viplist` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_viplist` WHERE `player_id` = OLD.`id` OR `vip_id` = OLD.`id`;\
-	DELETE FROM `player_storage` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_skills` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_items` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_depotitems` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_spells` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_killers` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `player_deaths` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `guild_invites` WHERE `player_id` = OLD.`id`;\
-	DELETE FROM `bans` WHERE `type` IN (2, 5) AND `value` = OLD.`id`;\
-	UPDATE `houses` SET `owner` = 0 WHERE `owner` = OLD.`id`;\
+	DELETE FROM `account_viplist` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_viplist` WHERE `player_id` = OLD.`id` OR `vip_id` = OLD.`id`; \
+	DELETE FROM `player_storage` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_skills` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_items` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_depotitems` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_spells` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_killers` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `player_deaths` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `guild_invites` WHERE `player_id` = OLD.`id`; \
+	DELETE FROM `bans` WHERE `type` IN (2, 5) AND `value` = OLD.`id`; \
+	UPDATE `houses` SET `owner` = 0 WHERE `owner` = OLD.`id`; \
 END;",
-				"CREATE TRIGGER `ondelete_guilds`\
-BEFORE DELETE\
-ON `guilds`\
-FOR EACH ROW\
-BEGIN\
-	UPDATE `players` SET `guildnick` = '', `rank_id` = 0 WHERE `rank_id` IN (SELECT `id` FROM `guild_ranks` WHERE `guild_id` = OLD.`id`);\
-	DELETE FROM `guild_ranks` WHERE `guild_id` = OLD.`id`;\
-	DELETE FROM `guild_invites` WHERE `guild_id` = OLD.`id`;\
+				"CREATE TRIGGER `ondelete_guilds` \
+BEFORE DELETE \
+ON `guilds` \
+FOR EACH ROW \
+BEGIN \
+	UPDATE `players` SET `guildnick` = '', `rank_id` = 0 WHERE `rank_id` IN (SELECT `id` FROM `guild_ranks` WHERE `guild_id` = OLD.`id`); \
+	DELETE FROM `guild_ranks` WHERE `guild_id` = OLD.`id`; \
+	DELETE FROM `guild_invites` WHERE `guild_id` = OLD.`id`; \
 END;",
 
 				"CREATE TRIGGER `oninsert_players` BEFORE INSERT ON `players` FOR EACH ROW BEGIN SELECT RAISE(ROLLBACK, 'INSERT on table `players` violates foreign: `account_id`') WHERE NEW.`account_id` IS NULL OR (SELECT `id` FROM `accounts` WHERE `id` = NEW.`account_id`) IS NULL; END;",

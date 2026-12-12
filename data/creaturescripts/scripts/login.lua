@@ -49,7 +49,7 @@ function onLogin(cid)
 		registerCreatureEvent(cid, "SkullCheck")
 	end
 
-	registerCreatureEvent(cid, "ReportBug")
+	registerCreatureEvent(cid, "SaveReportBug")
 	registerCreatureEvent(cid, "AdvanceSave")
 	return true
 end

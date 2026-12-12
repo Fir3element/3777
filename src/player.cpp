@@ -629,7 +629,7 @@ void Player::addSkillAdvance(skills_t skill, uint32_t count, bool useMultiplier/
 	//player has reached max skill
 	uint32_t currReqTries = vocation->getReqSkillTries(skill, skills[skill][SKILL_LEVEL]),
 		nextReqTries = vocation->getReqSkillTries(skill, skills[skill][SKILL_LEVEL] + 1);
-	if(currReqTries > nextReqTries)
+	if(!nextReqTries || currReqTries > nextReqTries) //0: the next level needs more tries than fit in 32 bits
 		return;
 
 	if(useMultiplier)
@@ -656,7 +656,7 @@ void Player::addSkillAdvance(skills_t skill, uint32_t count, bool useMultiplier/
 
 		currReqTries = nextReqTries;
 		nextReqTries = vocation->getReqSkillTries(skill, skills[skill][SKILL_LEVEL] + 1);
-		if(currReqTries > nextReqTries)
+		if(!nextReqTries || currReqTries > nextReqTries)
 		{
 			count = 0;
 			break;
@@ -1560,7 +1560,7 @@ bool Player::canShopItem(uint16_t itemId, uint8_t subType, ShopEvent_t event)
 		if(event == SHOPEVENT_SELL)
 			return true;
 
-		const ItemType& it = Item::items[id];
+		const ItemType& it = Item::items[itemId];
 		if(it.isFluidContainer() || it.isSplash())
 			return sit->subType == subType;
 
@@ -1847,7 +1847,7 @@ void Player::removeMessageBuffer()
 		addCondition(condition);
 
 	char buffer[50];
-	sprintf(buffer, "You are muted for %d seconds.", muteTime);
+	snprintf(buffer, sizeof(buffer), "You are muted for %d seconds.", muteTime);
 	sendTextMessage(MSG_STATUS_SMALL, buffer);
 }
 
@@ -1856,9 +1856,9 @@ void Player::drainHealth(Creature* attacker, CombatType_t combatType, int32_t da
 	Creature::drainHealth(attacker, combatType, damage);
 	char buffer[150];
 	if(attacker)
-		sprintf(buffer, "You lose %d hitpoint%s due to an attack by %s.", damage, (damage != 1 ? "s" : ""), attacker->getNameDescription().c_str());
+		snprintf(buffer, sizeof(buffer), "You lose %d hitpoint%s due to an attack by %s.", damage, (damage != 1 ? "s" : ""), attacker->getNameDescription().c_str());
 	else
-		sprintf(buffer, "You lose %d hitpoint%s.", damage, (damage != 1 ? "s" : ""));
+		snprintf(buffer, sizeof(buffer), "You lose %d hitpoint%s.", damage, (damage != 1 ? "s" : ""));
 
 	sendStats();
 	sendTextMessage(MSG_EVENT_DEFAULT, buffer);
@@ -1869,9 +1869,9 @@ void Player::drainMana(Creature* attacker, CombatType_t combatType, int32_t dama
 	Creature::drainMana(attacker, combatType, damage);
 	char buffer[150];
 	if(attacker)
-		sprintf(buffer, "You lose %d mana blocking an attack by %s.", damage, attacker->getNameDescription().c_str());
+		snprintf(buffer, sizeof(buffer), "You lose %d mana blocking an attack by %s.", damage, attacker->getNameDescription().c_str());
 	else
-		sprintf(buffer, "You lose %d mana.", damage);
+		snprintf(buffer, sizeof(buffer), "You lose %d mana.", damage);
 
 	sendStats();
 	sendTextMessage(MSG_EVENT_DEFAULT, buffer);
@@ -1897,7 +1897,7 @@ void Player::addManaSpent(uint64_t amount, bool useMultiplier/* = true*/)
 		magLevel++;
 
 		char advMsg[50];
-		sprintf(advMsg, "You advanced to magic level %d.", magLevel);
+		snprintf(advMsg, sizeof(advMsg), "You advanced to magic level %d.", magLevel);
 		sendTextMessage(MSG_EVENT_ADVANCE, advMsg);
 
 		advance = true;
@@ -1960,7 +1960,7 @@ void Player::setMagicLevel(uint64_t value)
 	magLevelPercent = 0;
 	
 	char advMsg[50];
-	sprintf(advMsg, "You advanced to magic level %d.", magLevel);
+	snprintf(advMsg, sizeof(advMsg), "You advanced to magic level %d.", magLevel);
 	sendTextMessage(MSG_EVENT_ADVANCE, advMsg);
 
 	CreatureEventList advanceEvents = getCreatureEvents(CREATURE_EVENT_ADVANCE);
@@ -2007,7 +2007,7 @@ void Player::addExperience(uint64_t exp)
 			party->updateSharedExperience();
 
 		char advMsg[60];
-		sprintf(advMsg, "You advanced from Level %d to Level %d.", prevLevel, level);
+		snprintf(advMsg, sizeof(advMsg), "You advanced from Level %d to Level %d.", prevLevel, level);
 		sendTextMessage(MSG_EVENT_ADVANCE, advMsg);
 
 		CreatureEventList advanceEvents = getCreatureEvents(CREATURE_EVENT_ADVANCE);
@@ -2046,7 +2046,7 @@ void Player::removeExperience(uint64_t exp, bool updateStats/* = true*/)
 		}
 
 		char advMsg[90];
-		sprintf(advMsg, "You were downgraded from Level %d to Level %d.", prevLevel, level);
+		snprintf(advMsg, sizeof(advMsg), "You were downgraded from Level %d to Level %d.", prevLevel, level);
 		sendTextMessage(MSG_EVENT_ADVANCE, advMsg);
 	}
 
@@ -3840,7 +3840,7 @@ void Player::onAttackedCreatureDrain(Creature* target, int32_t points)
 		getParty()->addPlayerDamageMonster(this, points);
 
 	char buffer[100];
-	sprintf(buffer, "You deal %d damage to %s.", points, target->getNameDescription().c_str());
+	snprintf(buffer, sizeof(buffer), "You deal %d damage to %s.", points, target->getNameDescription().c_str());
 	sendTextMessage(MSG_STATUS_DEFAULT, buffer);
 }
 
@@ -3849,7 +3849,7 @@ void Player::onSummonAttackedCreatureDrain(Creature* summon, Creature* target, i
 	Creature::onSummonAttackedCreatureDrain(summon, target, points);
 
 	char buffer[100];
-	sprintf(buffer, "Your %s deals %d damage to %s.", summon->getName().c_str(), points, target->getNameDescription().c_str());
+	snprintf(buffer, sizeof(buffer), "Your %s deals %d damage to %s.", summon->getName().c_str(), points, target->getNameDescription().c_str());
 	sendTextMessage(MSG_EVENT_DEFAULT, buffer);
 }
 
@@ -4251,7 +4251,7 @@ bool Player::addUnjustifiedKill(const Player* attacked, bool countNow)
 	if(client && countNow)
 	{
 		char buffer[90];
-		sprintf(buffer, "Warning! The murder of %s was not justified.",
+		snprintf(buffer, sizeof(buffer), "Warning! The murder of %s was not justified.",
 			attacked->getName().c_str());
 		client->sendTextMessage(MSG_STATUS_WARNING, buffer);
 	}
@@ -4318,10 +4318,12 @@ void Player::setPromotionLevel(uint32_t pLevel)
 		uint32_t tmpLevel = 0, currentVoc = vocationId;
 		for(uint32_t i = promotionLevel; i < pLevel; ++i)
 		{
-			currentVoc = Vocations::getInstance()->getPromotedVocation(currentVoc);
-			if(!currentVoc)
+			//-1 when the vocation has no promotion
+			int32_t promotedVoc = Vocations::getInstance()->getPromotedVocation(currentVoc);
+			if(promotedVoc <= 0)
 				break;
 
+			currentVoc = promotedVoc;
 			tmpLevel++;
 			Vocation* voc = Vocations::getInstance()->getVocation(currentVoc);
 			if(voc->isPremiumNeeded() && !isPremium() && g_config.getBool(ConfigManager::PREMIUM_FOR_PROMOTION))
@@ -4923,7 +4925,7 @@ void Player::manageAccount(const std::string &text)
 				if(g_config.getBool(ConfigManager::GENERATE_ACCOUNT_NUMBER))
 				{
 					do
-						sprintf(managerChar, "%d%d%d%d%d%d%d", random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9));
+						snprintf(managerChar, sizeof(managerChar), "%d%d%d%d%d%d%d", random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9), random_range(2, 9));
 					while(IOLoginData::getInstance()->accountNameExists(managerChar));
 
 					uint32_t id = (uint32_t)IOLoginData::getInstance()->createAccount(managerChar, managerString);
@@ -4970,7 +4972,7 @@ void Player::manageAccount(const std::string &text)
 					msg << "Your account name cannot be same as password, please choose another one.";
 				else
 				{
-					sprintf(managerChar, "%s", tmp.c_str());
+					snprintf(managerChar, sizeof(managerChar), "%s", tmp.c_str());
 					msg << managerChar << ", are you sure?";
 					talkState[4] = false;
 					talkState[5] = true;
@@ -5035,7 +5037,7 @@ void Player::manageAccount(const std::string &text)
 				managerString2 = text;
 				if(IOLoginData::getInstance()->validRecoveryKey(managerNumber, managerString2) && managerString2 != "0")
 				{
-					sprintf(managerChar, "%s%d", g_config.getString(ConfigManager::SERVER_NAME).c_str(), random_range(100, 999));
+					snprintf(managerChar, sizeof(managerChar), "%s%d", g_config.getString(ConfigManager::SERVER_NAME).c_str(), random_range(100, 999));
 					IOLoginData::getInstance()->setPassword(managerNumber, managerChar);
 					msg << "Correct! Your new password is: " << managerChar << ".";
 				}

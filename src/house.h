@@ -169,7 +169,7 @@ class House
 		std::string getName() const {return name;}
 
 		void setOwner(uint32_t guid);
-		bool setOwnerEx(uint32_t guid, bool transfer);
+		bool setOwnerEx(uint32_t guid, bool transfer, bool save = true);
 		uint32_t getOwner() const {return owner;}
 
 		void setPaidUntil(time_t paid) {paidUntil = paid;}

@@ -413,12 +413,7 @@ bool CombatSpell::executeCastSpell(Creature* creature, const LuaVariant& var)
 			env->streamVariant(scriptstream, "var", var);
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -427,7 +422,7 @@ bool CombatSpell::executeCastSpell(Creature* creature, const LuaVariant& var)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[60];
-			sprintf(desc, "onCastSpell - %s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "onCastSpell - %s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1251,12 +1246,7 @@ bool InstantSpell::executeCastSpell(Creature* creature, const LuaVariant& var)
 			env->streamVariant(scriptstream, "var", var);
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1265,7 +1255,7 @@ bool InstantSpell::executeCastSpell(Creature* creature, const LuaVariant& var)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[60];
-			sprintf(desc, "onCastSpell - %s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "onCastSpell - %s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -1884,12 +1874,7 @@ bool RuneSpell::executeCastSpell(Creature* creature, const LuaVariant& var)
 			env->streamVariant(scriptstream, "var", var);
 
 			scriptstream << m_scriptData;
-			bool result = true;
-			if(m_interface->loadBuffer(scriptstream.str()))
-			{
-				lua_State* L = m_interface->getState();
-				result = m_interface->getGlobalBool(L, "_result", true);
-			}
+			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
 
 			m_interface->releaseEnv();
 			return result;
@@ -1898,7 +1883,7 @@ bool RuneSpell::executeCastSpell(Creature* creature, const LuaVariant& var)
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[60];
-			sprintf(desc, "onCastSpell - %s", creature->getName().c_str());
+			snprintf(desc, sizeof(desc), "onCastSpell - %s", creature->getName().c_str());
 			env->setEvent(desc);
 			#endif
 

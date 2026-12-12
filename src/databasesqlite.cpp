@@ -108,6 +108,10 @@ bool DatabaseSQLite::query(const std::string& query)
 		return false;
 	}
 
+	//an empty query (or only a comment) prepares without error and without a statement
+	if(!stmt)
+		return false;
+
 	// executes it once
 	int32_t ret = sqlite3_step(stmt);
 	if(ret != SQLITE_OK && ret != SQLITE_DONE && ret != SQLITE_ROW)
@@ -142,6 +146,10 @@ DBResult* DatabaseSQLite::storeQuery(const std::string& query)
 		return NULL;
 	}
 
+	//an empty query (or only a comment) prepares without error and without a statement
+	if(!stmt)
+		return NULL;
+
 	DBResult* result = new SQLiteResult(stmt);
 	return verifyResult(result);
 }
@@ -152,10 +160,10 @@ std::string DatabaseSQLite::escapeString(const std::string& s)
 	if(!s.size())
 		return std::string("''");
 
-	// the worst case is 2n + 3
+	// the worst case is 2n + 3: every character a quote, the two around it and the end
 	char* output = new char[s.length() * 2 + 3];
 	// quotes escaped string and frees temporary buffer
-	sqlite3_snprintf(s.length() * 2 + 1, output, "%Q", s.c_str());
+	sqlite3_snprintf(s.length() * 2 + 3, output, "%Q", s.c_str());
 
 	std::string r(output);
 	delete[] output;
@@ -175,7 +183,7 @@ std::string DatabaseSQLite::escapeBlob(const char* s, uint32_t length)
 	char* hex = new char[2 + 1]; //need one extra byte for null-character
 	for(uint32_t i = 0; i < length; i++)
 	{
-		sprintf(hex, "%02x", ((uint8_t)s[i]));
+		snprintf(hex, 2 + 1, "%02x", ((uint8_t)s[i]));
 		buf += hex;
 	}
 
@@ -209,8 +217,9 @@ std::string SQLiteResult::getDataString(const std::string& s)
 	listNames_t::iterator it = m_listNames.find(s);
 	if(it != m_listNames.end() )
 	{
-		std::string value = (const char*)sqlite3_column_text(m_handle, it->second);
-		return value;
+		//NULL (from a LEFT JOIN, for one) reads as an empty string, as with MySQL
+		const char* value = (const char*)sqlite3_column_text(m_handle, it->second);
+		return value ? std::string(value) : std::string();
 	}
 
 	std::clog << "Error during getDataString(" << s << ")." << std::endl;

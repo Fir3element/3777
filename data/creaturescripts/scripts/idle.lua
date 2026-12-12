@@ -17,7 +17,7 @@ function onThink(cid, interval)
 		local message = "You have been idle for " .. math.ceil(config.idleWarning / 60000) .. " minutes"
 		if(config.idleKick > 0) then
 			message = message .. ", you will be disconnected in "
-			local diff = math.ceil((config.idleWarning - config.idleKick) / 60000)
+			local diff = math.ceil((config.idleKick - config.idleWarning) / 60000)
 			if(diff > 1) then
 				message = message .. diff .. " minutes"
 			else

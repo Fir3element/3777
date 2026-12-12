@@ -75,18 +75,27 @@ void Protocol::onRecvMessage(NetworkMessage& msg)
 	parsePacket(msg);
 }
 
-OutputMessage_ptr Protocol::getOutputBuffer()
+OutputMessage_ptr Protocol::getOutputBuffer(bool empty/* = false*/)
 {
-	if(m_outputBuffer)
+	//past half of the buffer, the next packets go into a new message, so that they
+	//are not cut at the end; the old one stays queued and is sent first. A packet that
+	//can be large (a map description) asks for an empty message, all of it free
+	if(m_outputBuffer && m_outputBuffer->size() < NETWORK_MAX_SIZE / 2
+		&& (!empty || !m_outputBuffer->size()))
 		return m_outputBuffer;
 
 	if(m_connection)
 	{
-		m_outputBuffer = OutputMessagePool::getInstance()->getOutputMessage(this);
-		return m_outputBuffer;
+		if(OutputMessage_ptr msg = OutputMessagePool::getInstance()->getOutputMessage(this))
+		{
+			if(m_outputBuffer)
+				m_outputBuffer->setComplete();
+
+			m_outputBuffer = msg;
+		}
 	}
 
-	return OutputMessage_ptr();
+	return m_outputBuffer;
 }
 
 void Protocol::releaseProtocol()

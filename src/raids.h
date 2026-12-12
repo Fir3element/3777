@@ -89,6 +89,8 @@ class Raids
 		bool loaded, started;
 
 		RaidList raidList;
+		//raids dropped by a reload that items or monsters spawned with ref still point to
+		RaidList retiredList;
 		Raid* running;
 
 		uint32_t checkRaidsEvent;
@@ -121,6 +123,8 @@ class Raid
 
 		bool usesRef() const {return refType != REF_NONE;}
 		bool hasRef() const {return refCount > 0;}
+		//a block raid stays running while its items or monsters are out
+		bool isBlocking() const {return refType == REF_BLOCK && refCount > 0;}
 
 		void addRef() {++refCount;}
 		void unRef() {--refCount; if(refCount <= 0) resetRaid(true);}

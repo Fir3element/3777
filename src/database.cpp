@@ -46,6 +46,12 @@ Database* _Database::getInstance()
 		if(g_config.getString(ConfigManager::SQL_TYPE) == "sqlite")
 			_instance = new DatabaseSQLite;
 #endif
+		if(!_instance)
+		{
+			//startup reports the missing connection
+			std::clog << "> ERROR: Unknown or not compiled in sqlType \"" << g_config.getString(ConfigManager::SQL_TYPE) << "\"." << std::endl;
+			return NULL;
+		}
 #else
 		_instance = new Database;
 #endif
@@ -95,7 +101,9 @@ bool DBInsert::addRow(const std::string& row)
 		if(!execute())
 			return false;
 
+		// execute() cleared the count, and this row is in the buffer now
 		m_buf = "(" + row + ")";
+		m_rows = 1;
 	}
 	else
 		m_buf += ",(" + row + ")";

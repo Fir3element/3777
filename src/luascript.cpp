@@ -74,7 +74,7 @@ ScriptEnviroment::ConditionMap ScriptEnviroment::m_conditionMap;
 uint32_t ScriptEnviroment::m_lastConditionId = 0;
 ScriptEnviroment::ConditionMap ScriptEnviroment::m_tempConditionMap;
 
-ScriptEnviroment::ThingMap ScriptEnviroment::m_globalMap;
+ScriptEnviroment::UniqueThingMap ScriptEnviroment::m_globalMap;
 ScriptEnviroment::StorageMap ScriptEnviroment::m_storageMap;
 ScriptEnviroment::TempItemListMap ScriptEnviroment::m_tempItems;
 
@@ -109,17 +109,20 @@ void ScriptEnviroment::reset()
 
 	m_realPos = Position();
 	m_interface = NULL;
-	for(TempItemListMap::iterator mit = m_tempItems.begin(); mit != m_tempItems.end(); ++mit)
+	//only this environment's items: a script running inside another one (a movement
+	//event of a teleport) ends first, and the outer script still uses its items
+	TempItemListMap::iterator mit = m_tempItems.find(this);
+	if(mit != m_tempItems.end())
 	{
-		ItemList itemList = mit->second;
-		for(ItemList::iterator it = itemList.begin(); it != itemList.end(); ++it)
+		for(ItemList::iterator it = mit->second.begin(); it != mit->second.end(); ++it)
 		{
 			if((*it)->getParent() == VirtualCylinder::virtualCylinder)
 				g_game.freeThing(*it);
 		}
+
+		m_tempItems.erase(mit);
 	}
 
-	m_tempItems.clear();
 	for(DBResultMap::iterator it = m_tempResults.begin(); it != m_tempResults.end(); ++it)
 	{
 		if(it->second)
@@ -209,13 +212,23 @@ void ScriptEnviroment::addUniqueThing(Thing* thing)
 	if(!item || !item->getUniqueId())
 		return;
 
-	if(m_globalMap[item->getUniqueId()])
+	//every item carrying the id is registered: a removed item can still be alive (until
+	//the next cleanup, or held by the decay list) and a duplicate takes over when it goes
+	bool duplicate = false;
+	UniqueThingRange range = m_globalMap.equal_range(item->getUniqueId());
+	for(UniqueThingMap::iterator it = range.first; it != range.second; ++it)
 	{
-		if(item->getActionId() != 2000) //scripted quest system
-			std::clog << "Duplicate uniqueId " << item->getUniqueId() << std::endl;
+		if(it->second == thing)
+			return;
+
+		if(!it->second->isRemoved())
+			duplicate = true;
 	}
-	else
-		m_globalMap[item->getUniqueId()] = thing;
+
+	if(duplicate && item->getActionId() != 2000) //scripted quest system
+		std::clog << "Duplicate uniqueId " << item->getUniqueId() << std::endl;
+
+	m_globalMap.insert(std::make_pair((uint64_t)item->getUniqueId(), thing));
 }
 
 void ScriptEnviroment::removeUniqueThing(Thing* thing)
@@ -224,9 +237,16 @@ void ScriptEnviroment::removeUniqueThing(Thing* thing)
 	if(!item || !item->getUniqueId())
 		return;
 
-	ThingMap::iterator it = m_globalMap.find(item->getUniqueId());
-	if(it != m_globalMap.end())
-		m_globalMap.erase(it);
+	//only its own entry: another item can carry the same id
+	UniqueThingRange range = m_globalMap.equal_range(item->getUniqueId());
+	for(UniqueThingMap::iterator it = range.first; it != range.second; ++it)
+	{
+		if(it->second == thing)
+		{
+			m_globalMap.erase(it);
+			return;
+		}
+	}
 }
 
 uint32_t ScriptEnviroment::addThing(Thing* thing)
@@ -277,9 +297,13 @@ Thing* ScriptEnviroment::getThingByUID(uint32_t uid)
 	if(tmp && !tmp->isRemoved())
 		return tmp;
 
-	tmp = m_globalMap[uid];
-	if(tmp && !tmp->isRemoved())
-		return tmp;
+	//the first item carrying the id that is still in the world
+	UniqueThingRange range = m_globalMap.equal_range(uid);
+	for(UniqueThingMap::iterator it = range.first; it != range.second; ++it)
+	{
+		if(!it->second->isRemoved())
+			return it->second;
+	}
 
 	if(uid >= 0x10000000)
 	{
@@ -341,16 +365,23 @@ Player* ScriptEnviroment::getPlayerByUID(uint32_t uid)
 	return NULL;
 }
 
-void ScriptEnviroment::removeThing(uint32_t uid)
+void ScriptEnviroment::removeThing(uint32_t uid, Thing* thing)
 {
 	ThingMap::iterator it;
 	it = m_localMap.find(uid);
 	if(it != m_localMap.end())
 		m_localMap.erase(it);
 
-	it = m_globalMap.find(uid);
-	if(it != m_globalMap.end())
-		m_globalMap.erase(it);
+	//only the thing's own entry: the new item of a transform carries the same id
+	UniqueThingRange range = m_globalMap.equal_range(uid);
+	for(UniqueThingMap::iterator git = range.first; git != range.second; ++git)
+	{
+		if(git->second == thing)
+		{
+			m_globalMap.erase(git);
+			return;
+		}
+	}
 }
 
 uint32_t ScriptEnviroment::addCombatArea(CombatArea* area)
@@ -483,6 +514,34 @@ bool ScriptEnviroment::getStorage(const uint32_t key, std::string& value) const
 	return false;
 }
 
+std::string ScriptEnviroment::quoteString(const std::string& text)
+{
+	//the text as a Lua string literal, for values pasted into a buffer script
+	std::string result = "\"";
+	for(std::string::const_iterator it = text.begin(); it != text.end(); ++it)
+	{
+		uint8_t c = (uint8_t)(*it);
+		if(c == '"' || c == '\\')
+		{
+			result += '\\';
+			result += (char)c;
+		}
+		else if(c < 32 || c == 127)
+		{
+			//three digits, so a digit right after is not read as part of the escape
+			result += '\\';
+			result += (char)('0' + c / 100);
+			result += (char)('0' + c / 10 % 10);
+			result += (char)('0' + c % 10);
+		}
+		else
+			result += (char)c;
+	}
+
+	result += '\"';
+	return result;
+}
+
 void ScriptEnviroment::streamVariant(std::stringstream& stream, const std::string& local, const LuaVariant& var)
 {
 	if(!local.empty())
@@ -495,7 +554,7 @@ void ScriptEnviroment::streamVariant(std::stringstream& stream, const std::strin
 			stream << "," << std::endl << "number = " << var.number;
 			break;
 		case VARIANT_STRING:
-			stream << "," << std::endl << "string = \"" << var.text << "\"";
+			stream << "," << std::endl << "string = " << quoteString(var.text);
 			break;
 		case VARIANT_TARGETPOSITION:
 		case VARIANT_POSITION:
@@ -647,6 +706,7 @@ LuaInterface::LuaInterface(std::string interfaceName)
 	m_interfaceName = interfaceName;
 	m_lastTimer = 1000;
 	m_errors = true;
+	m_temporary = false;
 }
 
 LuaInterface::~LuaInterface()
@@ -696,6 +756,43 @@ bool LuaInterface::loadBuffer(const std::string& text, Npc* npc/* = NULL*/)
 
 	releaseEnv();
 	return true;
+}
+
+int32_t LuaInterface::executeBuffer(const std::string& text, Npc* npc/* = NULL*/)
+{
+	//runs an event's buffer script in the environment the event reserved and filled;
+	//_result is a global, so keep the value of a buffer script this one runs inside
+	lua_getglobal(m_luaState, "_result");
+	int32_t outerResult = luaL_ref(m_luaState, LUA_REGISTRYINDEX);
+	lua_pushnil(m_luaState);
+	lua_setglobal(m_luaState, "_result");
+
+	//1 or 0 for _result (true when the script leaves it unset), -1 when the script did not run
+	int32_t result = -1;
+	int32_t ret = luaL_loadbuffer(m_luaState, text.c_str(), text.length(), "LuaInterface::loadBuffer");
+	if(ret)
+	{
+		m_lastError = popString(m_luaState);
+		error(NULL, m_lastError);
+	}
+	else
+	{
+		m_loadingFile = text;
+		ScriptEnviroment* env = getEnv();
+		env->setScriptId(EVENT_ID_LOADING, this);
+		if(npc)
+			env->setNpc(npc);
+
+		if(lua_pcall(m_luaState, 0, 0, 0))
+			error(NULL, popString(m_luaState));
+		else
+			result = getGlobalBool(m_luaState, "_result", true) ? 1 : 0;
+	}
+
+	lua_rawgeti(m_luaState, LUA_REGISTRYINDEX, outerResult);
+	luaL_unref(m_luaState, LUA_REGISTRYINDEX, outerResult);
+	lua_setglobal(m_luaState, "_result");
+	return result;
 }
 
 bool LuaInterface::loadFile(const std::string& file, Npc* npc/* = NULL*/)
@@ -767,7 +864,8 @@ int32_t LuaInterface::getEvent(const std::string& eventName)
 	lua_getglobal(m_luaState, eventName.c_str());
 	if(!lua_isfunction(m_luaState, -1))
 	{
-		lua_pop(m_luaState, 1);
+		//the global and our events table
+		lua_pop(m_luaState, 2);
 		return -1;
 	}
 
@@ -1310,7 +1408,8 @@ std::string LuaInterface::getFieldString(lua_State* L, const char* key)
 	lua_pushstring(L, key);
 	lua_gettable(L, -2); // get table[key]
 
-	std::string result = lua_tostring(L, -1);
+	const char* str = lua_tostring(L, -1);
+	std::string result = str ? str : "";
 	lua_pop(L, 1); // remove number and key
 	return result;
 }
@@ -2485,18 +2584,23 @@ void LuaInterface::registerFunctions()
 
 	//os table
 	luaL_register(m_luaState, "os", LuaInterface::luaSystemTable);
+	lua_pop(m_luaState, 1);
 
 	//db table
 	luaL_register(m_luaState, "db", LuaInterface::luaDatabaseTable);
+	lua_pop(m_luaState, 1);
 
 	//result table
 	luaL_register(m_luaState, "result", LuaInterface::luaResultTable);
+	lua_pop(m_luaState, 1);
 
 	//bit table
 	luaL_register(m_luaState, "bit", LuaInterface::luaBitTable);
+	lua_pop(m_luaState, 1);
 
 	//std table
 	luaL_register(m_luaState, "std", LuaInterface::luaStdTable);
+	lua_pop(m_luaState, 1);
 }
 
 const luaL_Reg LuaInterface::luaSystemTable[] =
@@ -3734,7 +3838,7 @@ int32_t LuaInterface::luaDoTransformItem(lua_State* L)
 
 	Item* newItem = g_game.transformItem(item, newId, count);
 	if(item->isRemoved())
-		env->removeThing(uid);
+		env->removeThing(uid, item);
 
 	if(newItem && newItem != item)
 		env->insertThing(uid, newItem);
@@ -3872,6 +3976,13 @@ int32_t LuaInterface::luaDoPlayerAddSkillTry(lua_State* L)
 	ScriptEnviroment* env = getEnv();
 	if(Player* player = env->getPlayerByUID(popNumber(L)))
 	{
+		if(skillid > SKILL_LAST)
+		{
+			errorEx("Invalid skill id.");
+			lua_pushboolean(L, false);
+			return 1;
+		}
+
 		player->addSkillAdvance((skills_t)skillid, n, multiplier);
 		lua_pushboolean(L, true);
 	}
@@ -4988,7 +5099,7 @@ int32_t LuaInterface::luaDoCreateTeleport(lua_State* L)
 	}
 
 	Item* newItem = Item::CreateItem(itemId);
-	Teleport* newTeleport = newItem->getTeleport();
+	Teleport* newTeleport = newItem ? newItem->getTeleport() : NULL;
 	if(!newTeleport)
 	{
 		delete newItem;
@@ -5251,13 +5362,20 @@ int32_t LuaInterface::luaDoRemoveCreature(lua_State* L)
 int32_t LuaInterface::luaDoPlayerAddMoney(lua_State* L)
 {
 	//doPlayerAddMoney(cid, money)
-	uint64_t money = popNumber(L);
+	int64_t money = popNumber(L);
 
 	ScriptEnviroment* env = getEnv();
 	if(Player* player = env->getPlayerByUID(popNumber(L)))
 	{
-		g_game.addMoney(player, money);
-		lua_pushboolean(L, true);
+		//at most 2^32 - 1 at once: above it the coins are created by the million, most
+		//of them on the player's tile
+		if(money >= 0 && money <= (int64_t)0xFFFFFFFF)
+		{
+			g_game.addMoney(player, money);
+			lua_pushboolean(L, true);
+		}
+		else
+			lua_pushboolean(L, false);
 	}
 	else
 	{
@@ -5899,8 +6017,10 @@ int32_t LuaInterface::luaGetThingPosition(lua_State* L)
 int32_t LuaInterface::luaCreateCombatObject(lua_State* L)
 {
 	//createCombatObject()
+	//this and the other functions for loading also refuse the per-response interface of
+	//XML NPC script actions: what they make outlives it, and callbacks would point into it
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -5948,7 +6068,7 @@ int32_t LuaInterface::luaCreateCombatArea(lua_State* L)
 {
 	//createCombatArea( {area}[, {extArea}])
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6001,7 +6121,7 @@ int32_t LuaInterface::luaCreateConditionObject(lua_State* L)
 	ScriptEnviroment* env = getEnv();
 	if(Condition* condition = Condition::createCondition(CONDITIONID_COMBAT, (ConditionType_t)popNumber(L), ticks, 0, buff, subId))
 	{
-		if(env->getScriptId() != EVENT_ID_LOADING)
+		if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 			lua_pushnumber(L, env->addTempConditionObject(condition));
 		else
 			lua_pushnumber(L, env->addConditionObject(condition));
@@ -6020,7 +6140,7 @@ int32_t LuaInterface::luaSetCombatArea(lua_State* L)
 	//setCombatArea(combat, area)
 	uint32_t areaId = popNumber(L);
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6082,7 +6202,7 @@ int32_t LuaInterface::luaSetCombatParam(lua_State* L)
 	CombatParam_t key = (CombatParam_t)popNumber(L);
 
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6170,7 +6290,7 @@ int32_t LuaInterface::luaSetCombatCallBack(lua_State* L)
 	CallBackParam_t key = (CallBackParam_t)popNumber(L);
 
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -6214,7 +6334,7 @@ int32_t LuaInterface::luaSetCombatFormula(lua_State* L)
 {
 	//setCombatFormula(combat, type, mina, minb, maxa, maxb[, minl, maxl[, minm, maxm[, minc[, maxc]]]])
 	ScriptEnviroment* env = getEnv();
-	if(env->getScriptId() != EVENT_ID_LOADING)
+	if(env->getScriptId() != EVENT_ID_LOADING || env->getInterface()->isTemporary())
 	{
 		errorEx("This function can only be used while loading the script.");
 		lua_pushboolean(L, false);
@@ -7786,7 +7906,7 @@ int32_t LuaInterface::luaGetAccountIdByAccount(lua_State* L)
 int32_t LuaInterface::luaGetAccountByAccountId(lua_State* L)
 {
 	//getAccountByAccountId(accId)
-	std::string value = 0;
+	std::string value;
 	IOLoginData::getInstance()->getAccountName(popNumber(L), value);
 	lua_pushstring(L, value.c_str());
 	return 1;
@@ -8224,7 +8344,12 @@ int32_t LuaInterface::luaDoPlayerSendMailByName(lua_State* L)
 		return 1;
 	}
 
+	//sent to an offline player, the item is freed with the temporary player, while the
+	//script still knows it: hold a reference until the task ends (as tiles do for
+	//mailboxes)
+	item->addRef();
 	lua_pushboolean(L, IOLoginData::getInstance()->playerMail(actor, popString(L), town, item));
+	g_game.freeThing(item);
 	return 1;
 }
 
@@ -8625,7 +8750,8 @@ int32_t LuaInterface::luaAddEvent(lua_State* L)
 	}
 
 	int32_t parameters = lua_gettop(L);
-	if(!lua_isfunction(L, -parameters)) //-parameters means the first parameter from left to right
+	//the callback and the delay are needed, else the delay pop takes the callback
+	if(parameters < 2 || !lua_isfunction(L, -parameters)) //-parameters means the first parameter from left to right
 	{
 		errorEx("Callback parameter should be a function.");
 		lua_pushboolean(L, false);
@@ -9018,6 +9144,7 @@ int32_t LuaInterface::luaDoPlayerJoinParty(lua_State* L)
 	{
 		errorEx(getError(LUA_ERROR_PLAYER_NOT_FOUND));
 		lua_pushboolean(L, false);
+		return 1;
 	}
 
 	Player* player = env->getPlayerByUID(popNumber(L));
@@ -9025,6 +9152,7 @@ int32_t LuaInterface::luaDoPlayerJoinParty(lua_State* L)
 	{
 		errorEx(getError(LUA_ERROR_PLAYER_NOT_FOUND));
 		lua_pushboolean(L, false);
+		return 1;
 	}
 
 	g_game.playerJoinParty(player->getID(), leader->getID());
@@ -9681,7 +9809,9 @@ int32_t LuaInterface::luaDoReloadInfo(lua_State* L)
 		cid = popNumber(L);
 
 	uint32_t id = popNumber(L);
-	if(id >= RELOAD_FIRST && id <= RELOAD_LAST)
+	//RELOAD_LAST is the last single part (what RELOAD_ALL goes through): mods and all
+	//come after it
+	if(id >= RELOAD_FIRST && id <= RELOAD_ALL)
 	{
 		// we're passing it to scheduler since talkactions reload will
 		// re-init our lua state and crash due to unfinished call
@@ -9742,7 +9872,7 @@ int32_t LuaInterface::luaDoRefreshMap(lua_State* L)
 int32_t LuaInterface::luaDoUpdateHouseAuctions(lua_State* L)
 {
 	//doUpdateHouseAuctions()
-	lua_pushboolean(L, IOMapSerialize::getInstance()->updateAuctions());
+	lua_pushboolean(L, IOMapSerialize::getInstance()->updateAuctions(g_game.getMap()));
 	return 1;
 }
 
@@ -10008,6 +10138,14 @@ int32_t LuaInterface::luaDoItemSetAttribute(lua_State* L)
 			item->setActionId(boost::any_cast<int32_t>(value));
 		else
 			item->setAttribute(key, boost::any_cast<int32_t>(value));
+	}
+	else if(key == "uid")
+	{
+		//a string or a fraction is no unique id, and as an attribute it would hide the
+		//id the item is registered with
+		errorEx("Value for protected key \"uid\" must be in range of 1000 to 65535");
+		lua_pushboolean(L, false);
+		return 1;
 	}
 	else
 		item->setAttribute(key, value);
@@ -10755,7 +10893,14 @@ int32_t LuaInterface::luaDatabaseEscapeBlob(lua_State* L)
 	uint32_t length = popNumber(L);
 	DBQuery query; //lock mutex
 
-	lua_pushstring(L, Database::getInstance()->escapeBlob(popString(L).c_str(), length).c_str());
+	//keep the bytes after a zero (it is binary data) and never read past the end
+	size_t size = 0;
+	const char* data = lua_tolstring(L, -1, &size);
+	std::string s = data ? std::string(data, size) : std::string();
+	lua_pop(L, 1);
+
+	std::string escaped = Database::getInstance()->escapeBlob(s.c_str(), std::min<uint32_t>(length, s.size()));
+	lua_pushlstring(L, escaped.c_str(), escaped.size());
 	return 1;
 }
 
@@ -10837,7 +10982,10 @@ int32_t LuaInterface::luaResultGetDataStream(lua_State* L)
 	CHECK_RESULT()
 
 	uint64_t length = 0;
-	lua_pushstring(L, res->getDataStream(s, length));
+	if(const char* stream = res->getDataStream(s, length))
+		lua_pushlstring(L, stream, length);
+	else
+		lua_pushnil(L);
 
 	lua_pushnumber(L, length);
 	return 2;

@@ -15,7 +15,7 @@ function createClass(parent)
 	end
 
 	function newClass:getParent()
-		return baseClass
+		return parent
 	end
 
 	function newClass:isa(class)

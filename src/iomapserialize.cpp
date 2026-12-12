@@ -58,36 +58,88 @@ bool IOMapSerialize::saveMap(Map* map)
 	return saveMapRelational(map);
 }
 
-bool IOMapSerialize::updateAuctions()
+bool IOMapSerialize::updateAuctions(Map* map)
 {
 	Database* db = Database::getInstance();
 	DBQuery query;
 
 	time_t now = time(NULL);
-	query << "SELECT `house_id`, `player_id`, `bid` FROM `house_auctions` WHERE `endtime` < " << now;
+	query << "SELECT `house_id`, `player_id`, `bid` FROM `house_auctions` WHERE `endtime` < " << now
+		<< " AND `world_id` = " << g_config.getNumber(ConfigManager::WORLD_ID);
 
 	DBResult* result;
 	if(!(result = db->storeQuery(query.str())))
 		return true;
 
-	bool success = true;
-	House* house = NULL;
+	struct Auction
+	{
+		uint32_t house, bidder, bid;
+	};
+
+	//read before anything changes: no result stays open while the auctions are applied
+	std::vector<Auction> auctions;
 	do
 	{
-		query.str("");
-		query << "DELETE FROM `house_auctions` WHERE `house_id` = " << result->getDataInt("house_id");
-		if(!(house = Houses::getInstance()->getHouse(result->getDataInt(
-			"house_id"))) || !db->query(query.str()))
+		Auction auction = {(uint32_t)result->getDataInt("house_id"), (uint32_t)result->getDataInt("player_id"),
+			(uint32_t)result->getDataInt("bid")};
+		auctions.push_back(auction);
+	}
+	while(result->next());
+	result->free();
+
+	bool success = true, cleaned = false;
+	for(std::vector<Auction>::iterator it = auctions.begin(); it != auctions.end(); ++it)
+	{
+		House* house = Houses::getInstance()->getHouse(it->house);
+		if(!house)
 		{
+			std::clog << "> WARNING: Auction of house " << it->house << ", which is not on the map, left in the database." << std::endl;
 			success = false;
 			continue;
 		}
 
-		house->setOwner(result->getDataInt("player_id"));
-		Houses::getInstance()->payHouse(house, now, result->getDataInt("bid"));
+		//as when a house changes hands in game: the previous owner's items go to their depot,
+		//players inside leave, the lists and the rent start over, a guild hall goes to the
+		//bidder's guild
+		bool owned = house->getOwner() != 0;
+		if(!house->setOwnerEx(it->bidder, true, false))
+		{
+			std::clog << "> WARNING: Auction of house " << it->house << " to player " << it->bidder << " could not be applied, left in the database." << std::endl;
+			success = false;
+			continue;
+		}
+
+		if(owned)
+			cleaned = true;
+
+		//the auction goes in the same transaction as the house row that replaces it
+		query.str("");
+		query << "DELETE FROM `house_auctions` WHERE `house_id` = " << it->house
+			<< " AND `world_id` = " << g_config.getNumber(ConfigManager::WORLD_ID);
+
+		DBTransaction trans(db);
+		if(!trans.begin() || !db->query(query.str()) || !saveHouse(db, house) || !trans.commit())
+		{
+			std::clog << "> WARNING: Auction of house " << it->house << " applied but not saved; the next save stores the new owner." << std::endl;
+			success = false;
+			continue;
+		}
+
+		//charged afterwards: a stop in between leaves the bid unpaid instead of paid twice
+		Houses::getInstance()->payHouse(house, now, it->bid);
+		DBTransaction paid(db);
+		if(!paid.begin() || !saveHouse(db, house) || !paid.commit())
+			success = false;
 	}
-	while(result->next());
-	result->free();
+
+	//the previous owners' items went to their depots and were saved with them: the house
+	//tiles in the database would bring them back after a stop without a save
+	if(cleaned && map && !map->saveMap())
+	{
+		std::clog << "> WARNING: Map not saved after the house auctions; the moved items stay on the house tiles in the database until the next save." << std::endl;
+		success = false;
+	}
+
 	return success;
 }
 

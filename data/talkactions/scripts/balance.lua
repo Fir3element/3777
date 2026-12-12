@@ -21,6 +21,12 @@ function onSay(cid, words, param, channel)
 				return true
 			end
 
+			-- doPlayerAddMoney pays at most 4294967295 at once: check before the balance is lowered
+			if(money[1] > 4294967295) then
+				doPlayerSendChannelMessage(cid, '', 'You can pick at most 4294967295 money at once.', TALKTYPE_CHANNEL_W, CHANNEL_GUILD)
+				return true
+			end
+
 			local result = db.getResult('SELECT `balance` FROM `guilds` WHERE `id` = ' .. guild)
 			if(result:getID() == -1) then
 				return false

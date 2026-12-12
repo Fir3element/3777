@@ -31,7 +31,7 @@ function onSay(cid, words, param, channel)
 
 	tmp = getIpByName(param)
 	if(isIpBanished(tmp) and doRemoveIpBanishment(tmp)) then
-		doPlayerSendTextMessage(cid, MESSAGE_STATUS_CONSOLE_BLUE, "IP Banishment on " .. doConvertIntegerToIp(ip) .. " has been lifted.")
+		doPlayerSendTextMessage(cid, MESSAGE_STATUS_CONSOLE_BLUE, "IP Banishment on " .. doConvertIntegerToIp(tmp) .. " has been lifted.")
 	end
 
 	local guid = getPlayerGUIDByName(param, true)

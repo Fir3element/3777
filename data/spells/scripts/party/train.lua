@@ -19,7 +19,7 @@ local config = {
 function onCastSpell(cid, var)
 	local pos, membersList = getCreaturePosition(cid), getPartyMembers(cid)
 	if(membersList == nil or type(membersList) ~= 'table' or table.maxn(membersList) <= 1) then
-		doPlayerSendDefaultCancel(cid, RETURNVALUE_NOPARTYMEMBERSINRANGE)
+		doPlayerSendCancel(cid, "No party members in range.")
 		doSendMagicEffect(pos, CONST_ME_POFF)
 		return false
 	end
@@ -33,7 +33,7 @@ function onCastSpell(cid, var)
 
 	local tmp = table.maxn(affectedList)
 	if(tmp <= 1) then
-		doPlayerSendDefaultCancel(cid, RETURNVALUE_NOPARTYMEMBERSINRANGE)
+		doPlayerSendCancel(cid, "No party members in range.")
 		doSendMagicEffect(pos, CONST_ME_POFF)
 		return false
 	end

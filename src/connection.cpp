@@ -483,7 +483,9 @@ bool Connection::send(OutputMessage_ptr msg)
 	}
 
 	TRACK_MESSAGE(msg);
-	if(!m_pendingWrite)
+	//a message of this connection still waiting in the pool's queue goes first, also
+	//when the write that held it back has finished meanwhile
+	if(!m_pendingWrite && !m_queuedMessages)
 	{
 		if(msg->getProtocol())
 			msg->getProtocol()->onSendMessage(msg);
@@ -493,7 +495,9 @@ bool Connection::send(OutputMessage_ptr msg)
 		#endif
 		internalSend(msg);
 	}
-	else if(m_pendingWrite > 100 && g_config.getBool(ConfigManager::FORCE_CLOSE_SLOW_CONNECTION))
+	//there is never more than one write at a time: a slow client shows in the
+	//messages waiting for it in the pool's queue
+	else if(m_queuedMessages > 100 && g_config.getBool(ConfigManager::FORCE_CLOSE_SLOW_CONNECTION))
 	{
 		std::clog << "NOTICE: Forcing slow connection to disconnect!" << std::endl;
 		close();
@@ -503,11 +507,24 @@ bool Connection::send(OutputMessage_ptr msg)
 		#ifdef __DEBUG_NET__
 		std::clog << "Connection::send Adding to queue " << msg->size() << std::endl;
 		#endif
+		//tried already: the next sendAll() tries it again whatever its size
+		++m_queuedMessages;
+		msg->setComplete();
 		OutputMessagePool::getInstance()->autoSend(msg);
 	}
 
 	m_connectionLock.unlock();
 	return true;
+}
+
+void Connection::onMessageDequeued()
+{
+	//OutputMessagePool::sendAll() took one of this connection's messages from its queue
+	m_connectionLock.lock();
+	if(m_queuedMessages > 0)
+		--m_queuedMessages;
+
+	m_connectionLock.unlock();
 }
 
 void Connection::internalSend(OutputMessage_ptr msg)

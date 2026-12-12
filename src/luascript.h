@@ -137,7 +137,7 @@ class ScriptEnviroment
 
 		uint32_t addThing(Thing* thing);
 		void insertThing(uint32_t uid, Thing* thing);
-		void removeThing(uint32_t uid);
+		void removeThing(uint32_t uid, Thing* thing);
 
 		static void addTempItem(ScriptEnviroment* env, Item* item);
 		static void removeTempItem(ScriptEnviroment* env, Item* item);
@@ -162,6 +162,7 @@ class ScriptEnviroment
 		void reset();
 		void resetCallback() {m_callbackId = 0;}
 
+		static std::string quoteString(const std::string& text);
 		void streamVariant(std::stringstream& stream, const std::string& local, const LuaVariant& var);
 		void streamThing(std::stringstream& stream, const std::string& local, Thing* thing, uint32_t id = 0);
 		void streamPosition(std::stringstream& stream, const std::string& local, const PositionEx& position)
@@ -171,6 +172,8 @@ class ScriptEnviroment
 
 	private:
 		typedef std::map<uint64_t, Thing*> ThingMap;
+		typedef std::multimap<uint64_t, Thing*> UniqueThingMap;
+		typedef std::pair<UniqueThingMap::iterator, UniqueThingMap::iterator> UniqueThingRange;
 		typedef std::vector<const LuaVariant*> VariantVector;
 		typedef std::list<Item*> ItemList;
 		typedef std::map<ScriptEnviroment*, ItemList> TempItemListMap;
@@ -191,7 +194,7 @@ class ScriptEnviroment
 
 		static TempItemListMap m_tempItems;
 		static StorageMap m_storageMap;
-		static ThingMap m_globalMap;
+		static UniqueThingMap m_globalMap;
 
 		static uint32_t m_lastAreaId;
 		static AreaMap m_areaMap;
@@ -260,10 +263,14 @@ class LuaInterface
 		}
 
 		bool loadBuffer(const std::string& text, Npc* npc = NULL);
+		int32_t executeBuffer(const std::string& text, Npc* npc = NULL);
 		bool loadFile(const std::string& file, Npc* npc = NULL);
 		bool loadDirectory(const std::string& dir, Npc* npc = NULL);
 
 		std::string getName() {return m_interfaceName;}
+		//destroyed when its caller returns: what the functions for loading make would outlive it
+		void setTemporary() {m_temporary = true;}
+		bool isTemporary() const {return m_temporary;}
 		std::string getScript(int32_t scriptId);
 		std::string getLastError() const {return m_lastError;}
 
@@ -738,7 +745,7 @@ class LuaInterface
 		static int32_t luaStdSHA512(lua_State* L);
 
 		lua_State* m_luaState;
-		bool m_errors;
+		bool m_errors, m_temporary;
 		std::string m_lastError;
 
 	private:

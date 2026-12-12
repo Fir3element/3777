@@ -911,10 +911,12 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 	DBInsert query_insert(db);
 
 	query_insert.setQuery("INSERT INTO `player_spells` (`player_id`, `name`) VALUES ");
+	//rows holding text are built in the stream: an escaped value has no length limit
+	query.str("");
 	for(LearnedInstantSpellList::const_iterator it = player->learnedInstantSpellList.begin(); it != player->learnedInstantSpellList.end(); ++it)
 	{
-		sprintf(buffer, "%d, %s", player->getGUID(), db->escapeString(*it).c_str());
-		if(!query_insert.addRow(buffer))
+		query << player->getGUID() << ", " << db->escapeString(*it);
+		if(!query_insert.addRow(query))
 			return false;
 	}
 
@@ -974,10 +976,11 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 
 	player->generateReservedStorage();
 	query_insert.setQuery("INSERT INTO `player_storage` (`player_id`, `key`, `value`) VALUES ");
+	query.str("");
 	for(StorageMap::const_iterator cit = player->getStorageBegin(); cit != player->getStorageEnd(); ++cit)
 	{
-		sprintf(buffer, "%u, %u, %s", player->getGUID(), cit->first, db->escapeString(cit->second).c_str());
-		if(!query_insert.addRow(buffer))
+		query << player->getGUID() << ", " << cit->first << ", " << db->escapeString(cit->second);
+		if(!query_insert.addRow(query))
 			return false;
 	}
 
@@ -995,7 +998,7 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 		query_insert.setQuery("INSERT INTO `guild_invites` (`player_id`, `guild_id`) VALUES ");
 		for(InvitedToGuildsList::const_iterator it = player->invitedToGuildsList.begin(); it != player->invitedToGuildsList.end(); ++it)
 		{
-			sprintf(buffer, "%d, %d", player->getGUID(), *it);
+			snprintf(buffer, sizeof(buffer), "%d, %d", player->getGUID(), *it);
 			if(!query_insert.addRow(buffer))
 				return false;
 		}
@@ -1025,9 +1028,9 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 			continue;
 
 		if(!g_config.getBool(ConfigManager::VIPLIST_PER_PLAYER))
-			sprintf(buffer, "%d, %d, %d", player->getAccount(), g_config.getNumber(ConfigManager::WORLD_ID), *it);
+			snprintf(buffer, sizeof(buffer), "%d, %d, %d", player->getAccount(), g_config.getNumber(ConfigManager::WORLD_ID), *it);
 		else
-			sprintf(buffer, "%d, %d", player->getGUID(), *it);
+			snprintf(buffer, sizeof(buffer), "%d, %d", player->getGUID(), *it);
 
 		if(!query_insert.addRow(buffer))
 			return false;

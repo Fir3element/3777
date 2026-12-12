@@ -101,6 +101,10 @@ bool DatabaseMySQL::sqlConnect(bool _reconnect)
 		std::clog << "Failed connecting to database - MYSQL ERROR: " << mysql_error(&m_handle) << " (" << mysql_errno(&m_handle) << ")" << std::endl;
 		return false;
 	}
+
+	//connected again: otherwise every later query tries to connect the handle
+	//once more and fails with "Can't connect twice. Already connected"
+	m_connected = true;
 	return true;
 }
 bool DatabaseMySQL::getParam(DBParam_t param)
@@ -206,7 +210,8 @@ DBResult* DatabaseMySQL::storeQuery(const std::string &query)
 
 std::string DatabaseMySQL::escapeBlob(const char* s, uint32_t length)
 {
-	if(*s == '\0')
+	//binary data: a zero byte may come first
+	if(!length)
 		return "''";
 
 	char* output = new char[length * 2 + 1];

@@ -11,7 +11,7 @@ function onSay(cid, words, param, channel)
 	end
 
 	t[1] = tonumber(t[1])
-	if(t[1] > 0 and t[1] < 256) then
+	if(t[1] and t[1] > 0 and t[1] < 256) then
 		doSendAnimatedText(getCreaturePosition(cid), tmp, t[1])
 	else
 		doPlayerSendTextMessage(cid, MESSAGE_STATUS_CONSOLE_BLUE, "Typed color has to be between 0 and 256")

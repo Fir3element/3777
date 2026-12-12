@@ -75,6 +75,7 @@ Game::Game()
 	gameState = GAMESTATE_NORMAL;
 	worldType = WORLDTYPE_OPEN;
 	map = NULL;
+	refreshing = false;
 	playersRecord = lastStageLevel = 0;
 	for(int32_t i = 0; i < 3; i++)
 		globalSaveMessage[i] = false;
@@ -446,13 +447,20 @@ void Game::cleanMap()
 
 void Game::proceduralRefresh(RefreshTiles::iterator* it/* = NULL*/)
 {
+	//called by a movement script while a refresh removes items: the running refresh
+	//covers the map already, and a second one inside it would add the tile's copies
+	//beside those the outer one adds next
+	if(!it && refreshing)
+		return;
+
 	if(!it)
 		it = new RefreshTiles::iterator(refreshTiles.begin());
 
 	// Refresh 250 tiles each cycle
 	refreshMap(it, 250);
-	if((*it) != refreshTiles.end())
+	if((*it) == refreshTiles.end())
 	{
+		//every tile refreshed: no next step
 		delete it;
 		return;
 	}
@@ -476,36 +484,50 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 	TileItemVector* items = NULL;
 
 	Item* item = NULL;
-	for(uint32_t cleaned = 0, downItemsSize = 0; (*it) != end &&
+	refreshing = true;
+	for(uint32_t cleaned = 0; (*it) != end &&
 		(limit ? (cleaned < limit) : true); ++(*it), ++cleaned)
 	{
 		if(!(tile = (*it)->first))
 			continue;
 
+		//items that cannot be removed (depots, beds outside houses) stay on the tile, and
+		//their copies from the map must not be added again beside them
+		std::vector<uint16_t> kept;
 		if((items = tile->getItemList()))
 		{
-			downItemsSize = tile->getDownItemCount();
-			for(uint32_t i = downItemsSize - 1; i; --i)
+			//a copy: a removal runs movement scripts, which can remove or add other items
+			//of the tile (an index into the list could point past its end); removed items
+			//are only freed by the next Game::cleanup(), so the copy stays valid
+			ItemVector down(items->getBeginDownItem(), items->getEndDownItem());
+			for(ItemVector::reverse_iterator dit = down.rbegin(); dit != down.rend(); ++dit)
 			{
-				if((item = items->at(i)))
+				if(!(item = *dit) || item->getParent() != tile)
+					continue;
+
+				if(internalRemoveItem(NULL, item) != RET_NOERROR)
 				{
-					#ifndef __DEBUG__
-					internalRemoveItem(NULL, item);
-					#else
-					if(internalRemoveItem(NULL, item) != RET_NOERROR)
-					{
-						std::clog << "> WARNING: Could not refresh item: " << item->getID();
-						std::clog << " at position: " << tile->getPosition() << std::endl;
-					}
+					kept.push_back(item->getID());
+					#ifdef __DEBUG__
+					std::clog << "> WARNING: Could not refresh item: " << item->getID();
+					std::clog << " at position: " << tile->getPosition() << std::endl;
 					#endif
 				}
 			}
 		}
 
-		cleanup();
+		//no cleanup() here: it would free things the running task (a script calling
+		//doRefreshMap()) may still hold; the next Game::cleanup() frees them, as elsewhere
 		TileItemVector list = (*it)->second.list;
 		for(ItemVector::reverse_iterator it = list.rbegin(); it != list.rend(); ++it)
 		{
+			std::vector<uint16_t>::iterator kit = std::find(kept.begin(), kept.end(), (*it)->getID());
+			if(kit != kept.end())
+			{
+				kept.erase(kit);
+				continue;
+			}
+
 			Item* item = (*it)->clone();
 			if(internalAddItem(NULL, tile, item , INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
 			{
@@ -522,6 +544,8 @@ void Game::refreshMap(RefreshTiles::iterator* it/* = NULL*/, uint32_t limit/* = 
 			}
 		}
 	}
+
+	refreshing = false;
 }
 
 bool Game::isSwimmingPool(Item* item, const Tile* tile, bool checkProtection) const
@@ -1564,7 +1588,16 @@ ReturnValue Game::internalMoveItem(Creature* actor, Cylinder* fromCylinder, Cyli
 		}
 
 		if(m - n > 0)
+		{
 			moveItem = Item::CreateItem(item->getID(), m - n);
+			//the rest of a whole stack goes on as the new item: a raid that spawned the
+			//stack with ref waits for that one now (the old item is freed)
+			if(item->isRemoved() && item->getRaid())
+			{
+				moveItem->setRaid(item->getRaid());
+				item->setRaid(NULL);
+			}
+		}
 		else
 			moveItem = NULL;
 
@@ -1662,16 +1695,31 @@ ReturnValue Game::internalAddItem(Creature* actor, Cylinder* toCylinder, Item* i
 			if(item->getItemCount() != count)
 			{
 				Item* remainderItem = Item::CreateItem(item->getID(), count);
+				//the rest takes the given item's place: its attributes (a unique id, a text)
+				//and the raid waiting for it
+				bool replaces = remainderItem && item->getParent() != VirtualCylinder::virtualCylinder;
+				if(replaces)
+				{
+					remainderItem->copyAttributes(item);
+					remainderItem->setRaid(item->getRaid());
+				}
+
 				if((ret = internalAddItem(NULL, destCylinder, remainderItem, INDEX_WHEREEVER, flags, false)) == RET_NOERROR)
 				{
-					if(item->getParent() != VirtualCylinder::virtualCylinder)
+					if(replaces)
 					{
+						item->setRaid(NULL);
 						item->onRemoved();
 						freeThing(item);
+						if(remainderItem->getParent() && remainderItem->getUniqueId())
+							ScriptEnviroment::addUniqueThing(remainderItem);
 					}
 
 					return RET_NOERROR;
 				}
+
+				if(remainderItem)
+					remainderItem->setRaid(NULL);
 
 				delete remainderItem;
 				remainderCount = count;
@@ -1723,10 +1771,14 @@ ReturnValue Game::internalRemoveItem(Creature* actor, Item* item, int32_t count 
 
 		cylinder->postRemoveNotification(actor, item, NULL, index, item->isRemoved());
 		if(item->isRemoved())
+		{
+			//only when it is gone: part of a stack leaves the rest where it was, with its
+			//unique id and its raid, and a test removal removes nothing
+			item->onRemoved();
 			freeThing(item);
+		}
 	}
 
-	item->onRemoved();
 	return RET_NOERROR;
 }
 
@@ -2023,6 +2075,11 @@ bool Game::removeMoney(Cylinder* cylinder, int64_t money, uint32_t flags /*= 0*/
 
 void Game::addMoney(Cylinder* cylinder, int64_t money, uint32_t flags /*= 0*/)
 {
+	//a negative amount would make the division below negative and create stacks
+	//of (uint16_t)-n coins
+	if(money <= 0)
+		return;
+
 	IntegerMap moneyMap = Item::items.getMoneyMap();
 	for(IntegerMap::reverse_iterator it = moneyMap.rbegin(); it != moneyMap.rend(); ++it)
 	{
@@ -2034,8 +2091,9 @@ void Game::addMoney(Cylinder* cylinder, int64_t money, uint32_t flags /*= 0*/)
 		do
 		{
 			Item* remainItem = Item::CreateItem(it->second, std::min((int64_t)100, tmp));
-			if(internalAddItem(NULL, cylinder, remainItem, INDEX_WHEREEVER, flags) != RET_NOERROR)
-				internalAddItem(NULL, cylinder->getTile(), remainItem, INDEX_WHEREEVER, FLAG_NOLIMIT);
+			if(internalAddItem(NULL, cylinder, remainItem, INDEX_WHEREEVER, flags) != RET_NOERROR
+				&& internalAddItem(NULL, cylinder->getTile(), remainItem, INDEX_WHEREEVER, FLAG_NOLIMIT) != RET_NOERROR)
+				delete remainItem; //not even the tile takes it (it holds 0xFFFF items, or there is none)
 
 			tmp -= std::min((int64_t)100, tmp);
 		}
@@ -2070,9 +2128,16 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 	{
 		//This only occurs when you transform items on tiles from a downItem to a topItem (or vice versa)
 		//Remove the old, and add the new
+		//(a raid waiting for the old item waits for the new one: removing would end it)
+		Raid* raid = item->getRaid();
+		item->setRaid(NULL);
+
 		ReturnValue ret = internalRemoveItem(NULL, item);
 		if(ret != RET_NOERROR)
+		{
+			item->setRaid(raid);
 			return item;
+		}
 
 		Item* newItem = NULL;
 		if(newCount == -1)
@@ -2081,11 +2146,28 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 			newItem = Item::CreateItem(newId, newCount);
 
 		if(!newItem)
-			return NULL;
+		{
+			if(raid)
+				raid->unRef();
 
+			return NULL;
+		}
+
+		//released when it merges into a stack or is deleted below, like a spawned item
+		newItem->setRaid(raid);
 		newItem->copyAttributes(item);
+		//the unique id comes with the attributes: the old item's entry went with it
+		if(newItem->getUniqueId())
+			ScriptEnviroment::addUniqueThing(newItem);
+
 		if(internalAddItem(NULL, cylinder, newItem, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
+		{
+			//merged into a stack on the tile, it is released: do not hand it back
+			if(!newItem->getParent())
+				return NULL;
+
 			return newItem;
+		}
 
 		delete newItem;
 		return NULL;
@@ -2146,6 +2228,10 @@ Item* Game::transformItem(Item* item, uint16_t newId, int32_t newCount /*= -1*/)
 		#endif
 		return NULL;
 	}
+
+	//the new item takes the old one's place, also for a raid waiting for it
+	newItem->setRaid(item->getRaid());
+	item->setRaid(NULL);
 
 	cylinder->__replaceThing(itemIndex, newItem);
 	cylinder->postAddNotification(NULL, newItem, cylinder, itemIndex);
@@ -3030,7 +3116,7 @@ bool Game::internalStartTrade(Player* player, Player* tradePartner, Item* tradeI
 	if(tradePartner->tradeState == TRADE_NONE)
 	{
 		char buffer[100];
-		sprintf(buffer, "%s wants to trade with you", player->getName().c_str());
+		snprintf(buffer, sizeof(buffer), "%s wants to trade with you", player->getName().c_str());
 		tradePartner->sendTextMessage(MSG_INFO_DESCR, buffer);
 
 		tradePartner->tradeState = TRADE_ACKNOWLEDGE;
@@ -3789,7 +3875,7 @@ bool Game::playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, c
 	if(muted && mute)
 	{
 		char buffer[75];
-		sprintf(buffer, "You are still muted for %d seconds.", muted);
+		snprintf(buffer, sizeof(buffer), "You are still muted for %d seconds.", muted);
 		player->sendTextMessage(MSG_STATUS_SMALL, buffer);
 		return false;
 	}
@@ -3944,9 +4030,9 @@ bool Game::playerSpeakTo(Player* player, SpeakClasses type, const std::string& r
 	{
 		char buffer[70];
 		if(!canSee)
-			sprintf(buffer, "A player with this name is not online.");
+			snprintf(buffer, sizeof(buffer), "A player with this name is not online.");
 		else
-			sprintf(buffer, "Sorry, %s is currently ignoring private messages.", toPlayer->getName().c_str());
+			snprintf(buffer, sizeof(buffer), "Sorry, %s is currently ignoring private messages.", toPlayer->getName().c_str());
 
 		player->sendTextMessage(MSG_STATUS_SMALL, buffer);
 		return false;
@@ -3964,7 +4050,7 @@ bool Game::playerSpeakTo(Player* player, SpeakClasses type, const std::string& r
 	}
 
 	char buffer[80];
-	sprintf(buffer, "Message sent to %s.", toPlayer->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "Message sent to %s.", toPlayer->getName().c_str());
 	player->sendTextMessage(MSG_STATUS_SMALL, buffer);
 	return true;
 }
@@ -4433,7 +4519,7 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 			(g_config.getBool(ConfigManager::SHOW_HEALING_DAMAGE_MONSTER) || !target->getMonster()))
 		{
 			char buffer[20];
-			sprintf(buffer, "+%d", healthChange);
+			snprintf(buffer, sizeof(buffer), "+%d", healthChange);
 
 			const SpectatorVec& list = getSpectators(targetPos);
 			if(combatType != COMBAT_HEALING)
@@ -4473,7 +4559,7 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 
 					target->drainMana(attacker, combatType, manaDamage);
 					char buffer[20];
-					sprintf(buffer, "%d", manaDamage);
+					snprintf(buffer, sizeof(buffer), "%d", manaDamage);
 
 					addMagicEffect(list, targetPos, MAGIC_EFFECT_LOSE_ENERGY);
 					addAnimatedText(list, targetPos, COLOR_BLUE, buffer);
@@ -4539,8 +4625,11 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 
 						if(splash)
 						{
-							internalAddItem(NULL, target->getTile(), splash, INDEX_WHEREEVER, FLAG_NOLIMIT);
-							startDecay(splash);
+							//refused by a tile holding 0xFFFF items, even with FLAG_NOLIMIT
+							if(internalAddItem(NULL, target->getTile(), splash, INDEX_WHEREEVER, FLAG_NOLIMIT) == RET_NOERROR)
+								startDecay(splash);
+							else
+								delete splash;
 						}
 						break;
 					}
@@ -4614,7 +4703,7 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 				if(textColor < COLOR_NONE && magicEffect < MAGIC_EFFECT_NONE)
 				{
 					char buffer[20];
-					sprintf(buffer, "%d", damage);
+					snprintf(buffer, sizeof(buffer), "%d", damage);
 
 					addMagicEffect(list, targetPos, magicEffect);
 					addAnimatedText(list, targetPos, textColor, buffer);
@@ -4647,7 +4736,7 @@ bool Game::combatChangeMana(Creature* attacker, Creature* target, int32_t manaCh
 			(g_config.getBool(ConfigManager::SHOW_HEALING_DAMAGE_MONSTER) || !target->getMonster()))
 		{
 			char buffer[20];
-			sprintf(buffer, "+%d", manaChange);
+			snprintf(buffer, sizeof(buffer), "+%d", manaChange);
 
 			const SpectatorVec& list = getSpectators(targetPos);
 			addAnimatedText(list, targetPos, g_config.getNumber(ConfigManager::MANA_HEALING_COLOR), buffer);
@@ -4685,7 +4774,7 @@ bool Game::combatChangeMana(Creature* attacker, Creature* target, int32_t manaCh
 
 			target->drainMana(attacker, COMBAT_MANADRAIN, manaLoss);
 			char buffer[20];
-			sprintf(buffer, "%d", manaLoss);
+			snprintf(buffer, sizeof(buffer), "%d", manaLoss);
 
 			addAnimatedText(list, targetPos, COLOR_BLUE, buffer);
 		}
@@ -5034,7 +5123,7 @@ bool Game::playerInviteToParty(uint32_t playerId, uint32_t invitedId)
 	if(invitedPlayer->getParty())
 	{
 		char buffer[90];
-		sprintf(buffer, "%s is already in a party.", invitedPlayer->getName().c_str());
+		snprintf(buffer, sizeof(buffer), "%s is already in a party.", invitedPlayer->getName().c_str());
 		player->sendTextMessage(MSG_INFO_DESCR, buffer);
 		return false;
 	}
@@ -5219,7 +5308,7 @@ bool Game::playerViolationWindow(uint32_t playerId, std::string name, uint8_t re
 	if(comment.size() > commentSize)
 	{
 		char buffer[90];
-		sprintf(buffer, "The comment may not exceed limit of %d characters.", commentSize);
+		snprintf(buffer, sizeof(buffer), "The comment may not exceed limit of %d characters.", commentSize);
 
 		player->sendCancel(buffer);
 		return false;
@@ -5454,7 +5543,7 @@ bool Game::playerViolationWindow(uint32_t playerId, std::string name, uint8_t re
 	else if(kickAction > NONE)
 	{
 		char buffer[30];
-		sprintf(buffer, "You have been %s.", (kickAction > KICK ? "banished" : "namelocked"));
+		snprintf(buffer, sizeof(buffer), "You have been %s.", (kickAction > KICK ? "banished" : "namelocked"));
 		target->sendTextMessage(MSG_INFO_DESCR, buffer);
 
 		addMagicEffect(target->getPosition(), MAGIC_EFFECT_WRAPS_GREEN);
@@ -6244,6 +6333,10 @@ bool Game::reloadInfo(ReloadInfo_t reload, uint32_t playerId/* = 0*/)
 			done = true;
 			for(int32_t i = RELOAD_FIRST; i <= RELOAD_LAST; i++)
 			{
+				//9 is unused (RELOAD_UNUSED in ReloadInfo_t): no such type to reload
+				if(i == 9)
+					continue;
+
 				if(!reloadInfo((ReloadInfo_t)i) && done)
 					done = false;
 			}

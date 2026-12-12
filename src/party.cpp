@@ -108,7 +108,7 @@ bool Party::leave(Player* player)
 	clearPlayerPoints(player);
 
 	char buffer[105];
-	sprintf(buffer, "%s has left the party.", player->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "%s has left the party.", player->getName().c_str());
 
 	broadcastMessage(MSG_INFO_DESCR, buffer);
 	if(missingLeader || canDisband())
@@ -132,7 +132,7 @@ bool Party::passLeadership(Player* player)
 	memberList.insert(memberList.begin(), oldLeader);
 
 	char buffer[125];
-	sprintf(buffer, "%s is now the leader of the party.", player->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "%s is now the leader of the party.", player->getName().c_str());
 	broadcastMessage(MSG_INFO_DESCR, buffer, true);
 
 	player->sendTextMessage(MSG_INFO_DESCR, "You are now the leader of the party.");
@@ -157,10 +157,10 @@ bool Party::join(Player* player)
 		inviteList.erase(it);
 
 	char buffer[200];
-	sprintf(buffer, "%s has joined the party.", player->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "%s has joined the party.", player->getName().c_str());
 	broadcastMessage(MSG_INFO_DESCR, buffer);
 
-	sprintf(buffer, "You have joined %s'%s party. Open the party channel to communicate with your companions.", leader->getName().c_str(), (leader->getName()[leader->getName().length() - 1] == 's' ? "" : "s"));
+	snprintf(buffer, sizeof(buffer), "You have joined %s'%s party. Open the party channel to communicate with your companions.", leader->getName().c_str(), (leader->getName()[leader->getName().length() - 1] == 's' ? "" : "s"));
 	player->sendTextMessage(MSG_INFO_DESCR, buffer);
 
 	updateSharedExperience();
@@ -193,10 +193,10 @@ void Party::revokeInvitation(Player* player)
 		return;
 
 	char buffer[150];
-	sprintf(buffer, "%s has revoked %s invitation.", leader->getName().c_str(), (leader->getSex(false) ? "his" : "her"));
+	snprintf(buffer, sizeof(buffer), "%s has revoked %s invitation.", leader->getName().c_str(), (leader->getSex(false) ? "his" : "her"));
 	player->sendTextMessage(MSG_INFO_DESCR, buffer);
 
-	sprintf(buffer, "Invitation for %s has been revoked.", player->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "Invitation for %s has been revoked.", player->getName().c_str());
 	leader->sendTextMessage(MSG_INFO_DESCR, buffer);
 	removeInvite(player);
 }
@@ -210,10 +210,10 @@ bool Party::invitePlayer(Player* player)
 	player->addPartyInvitation(this);
 
 	char buffer[150];
-	sprintf(buffer, "%s has been invited.%s", player->getName().c_str(), (!memberList.size() ? " Open the party channel to communicate with your members." : ""));
+	snprintf(buffer, sizeof(buffer), "%s has been invited.%s", player->getName().c_str(), (!memberList.size() ? " Open the party channel to communicate with your members." : ""));
 	leader->sendTextMessage(MSG_INFO_DESCR, buffer);
 
-	sprintf(buffer, "%s has invited you to %s party.", leader->getName().c_str(), (leader->getSex(false) ? "his" : "her"));
+	snprintf(buffer, sizeof(buffer), "%s has invited you to %s party.", leader->getName().c_str(), (leader->getSex(false) ? "his" : "her"));
 	player->sendTextMessage(MSG_INFO_DESCR, buffer);
 
 	leader->sendPlayerIcons(player);

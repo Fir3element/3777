@@ -227,7 +227,7 @@ struct ScriptVars
 	}
 
 	bool b1, b2, b3;
-	int32_t n1, n2, n3;
+	int64_t n1, n2, n3; //Lua numbers: amount * 100 in Bankman Billy is above 2^31 for large amounts
 	std::string s1, s2, s3;
 };
 

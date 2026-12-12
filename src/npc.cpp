@@ -1279,6 +1279,20 @@ void Npc::onThink(uint32_t interval)
 				if(response)
 				{
 					setCreatureFocus(player);
+					if(response->getAmount() == -1)
+					{
+						//a new offer with no amount said is for one: the amount of an earlier
+						//question would multiply its price (Ruby's passage after "buy 50 brass helmet")
+						for(ActionList::const_iterator ait = response->getFirstAction(); ait != response->getEndAction(); ++ait)
+						{
+							if(ait->actionType != ACTION_SETPRICE)
+								continue;
+
+							npcState->amount = 1;
+							break;
+						}
+					}
+
 					executeResponse(player, npcState, response);
 				}
 			}
@@ -1303,6 +1317,28 @@ void Npc::onThink(uint32_t interval)
 		setCreatureFocus(NULL);
 }
 
+static int32_t protectedPopState(lua_State* L)
+{
+	NpcState* state = (NpcState*)lua_touserdata(L, 1);
+	lua_getglobal(L, "_state");
+	if(lua_istable(L, -1))
+		NpcScript::popState(L, state);
+
+	return 0;
+}
+
+static void readNpcState(lua_State* L, NpcState* state)
+{
+	//_state is whatever table the script left, and reading it runs its metamethods:
+	//an error there outside a protected call aborts the server
+	if(!lua_cpcall(L, &protectedPopState, state))
+		return;
+
+	const char* message = lua_tostring(L, -1);
+	std::clog << "[Error - Npc::executeResponse] Cannot read _state: " << (message ? message : "unknown error") << std::endl;
+	lua_pop(L, 1);
+}
+
 void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse* response)
 {
 	if(response)
@@ -1313,6 +1349,22 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 		bool resetTopic = true;
 		if(response->getAmount() != -1)
 			npcState->amount = response->getAmount();
+
+		//amounts are not capped where they are read (Bankman Billy's scripts change any
+		//number of coins); the item and money actions hand over or take at most 100 at
+		//once, like the Lua shop module and the shop window, all of them the same number,
+		//also after an amount or script action of the same response changed it
+		bool capAmount = false;
+		for(ActionList::const_iterator it = response->getFirstAction(); it != response->getEndAction(); ++it)
+		{
+			if(it->actionType != ACTION_BUYITEM && it->actionType != ACTION_SELLITEM && it->actionType != ACTION_GIVEITEM
+				&& it->actionType != ACTION_TAKEITEM && it->actionType != ACTION_GIVEMONEY && it->actionType != ACTION_TAKEMONEY)
+				continue;
+
+			capAmount = true;
+			npcState->amount = std::min(npcState->amount, 100);
+			break;
+		}
 
 		for(ActionList::const_iterator it = response->getFirstAction(); it != response->getEndAction(); ++it)
 		{
@@ -1403,10 +1455,11 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 				case ACTION_SETAMOUNT:
 				{
 					int32_t amount = it->intValue;
+					//what the player said, at most what the Lua shop module and the shop window take
 					if(it->strValue == "|AMOUNT|")
-						amount = npcState->amount;
+						amount = std::min(npcState->amount, 100);
 
-					npcState->amount = amount;
+					npcState->amount = capAmount ? std::min(amount, 100) : amount;
 					break;
 				}
 
@@ -1454,9 +1507,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					const ItemType& iit = Item::items[npcState->itemId];
 					if(iit.id != 0)
 					{
-						uint32_t moneyCount = it->intValue;
+						uint64_t moneyCount = it->intValue;
 						if(it->strValue == "|PRICE|")
-							moneyCount = npcState->price * npcState->amount;
+							moneyCount = (int64_t)npcState->price * npcState->amount;
 
 						int32_t subType = -1;
 						if(iit.hasSubType())
@@ -1479,7 +1532,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					{
 						uint64_t moneyCount = it->intValue;
 						if(it->strValue == "|PRICE|")
-							moneyCount = npcState->price * npcState->amount;
+							moneyCount = (int64_t)npcState->price * npcState->amount;
 
 						int32_t subType = -1;
 						if(iit.hasSubType())
@@ -1487,41 +1540,42 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 						if(g_game.getMoney(player) >= moneyCount)
 						{
-							int32_t amount = npcState->amount;
+							//the price is for what was handed over
+							int32_t amount = npcState->amount, delivered = 0;
 							if(iit.stackable)
 							{
-								while(amount > 0)
+								while(delivered < amount)
 								{
-									int32_t stack = std::min(100, amount);
+									int32_t stack = std::min(100, amount - delivered);
 									Item* item = Item::CreateItem(iit.id, stack);
 									if(g_game.internalPlayerAddItem(this, player, item) != RET_NOERROR)
 									{
 										delete item;
-										amount = npcState->amount - amount;
 										break;
 									}
 
-									amount -= stack;
+									delivered += stack;
 								}
 							}
 							else
 							{
-								for(int32_t i = 0; i < amount; ++i)
+								for(; delivered < amount; ++delivered)
 								{
 									Item* item = Item::CreateItem(iit.id, subType);
 									if(g_game.internalPlayerAddItem(this, player, item) != RET_NOERROR)
 									{
 										delete item;
-										amount = i + 1;
 										break;
 									}
 								}
 							}
 
 							if(it->strValue == "|PRICE|")
-								moneyCount = npcState->price * amount;
+								moneyCount = (int64_t)npcState->price * delivered;
 
-							g_game.removeMoney(player, moneyCount);
+							//a fixed price too only when something was handed over
+							if(delivered > 0)
+								g_game.removeMoney(player, moneyCount);
 						}
 					}
 					break;
@@ -1572,9 +1626,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 				case ACTION_TAKEMONEY:
 				{
-					uint32_t moneyCount = 0;
+					uint64_t moneyCount = 0;
 					if(it->strValue == "|PRICE|")
-						moneyCount = npcState->price * npcState->amount;
+						moneyCount = (int64_t)npcState->price * npcState->amount;
 					else
 						moneyCount = it->intValue;
 
@@ -1584,9 +1638,9 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 				case ACTION_GIVEMONEY:
 				{
-					uint32_t moneyCount = 0;
+					uint64_t moneyCount = 0;
 					if(it->strValue == "|PRICE|")
-						moneyCount = npcState->price * npcState->amount;
+						moneyCount = (int64_t)npcState->price * npcState->amount;
 					else
 						moneyCount = it->intValue;
 
@@ -1597,6 +1651,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 				case ACTION_SCRIPT:
 				{
 					NpcScript interface;
+					interface.setTemporary();
 					interface.loadFile(getFilePath(FILE_TYPE_OTHER, "npc/lib/npc.lua"));
 					if(interface.reserveEnv())
 					{
@@ -1605,8 +1660,8 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 
 						//attach various variables that could be interesting
 						scriptstream << "local cid = " << env->addThing(player) << std::endl;
-						scriptstream << "local text = \"" << npcState->respondToText << "\"" << std::endl;
-						scriptstream << "local name = \"" << player->getName() << "\"" << std::endl;
+						scriptstream << "local text = " << ScriptEnviroment::quoteString(npcState->respondToText) << std::endl;
+						scriptstream << "local name = " << ScriptEnviroment::quoteString(player->getName()) << std::endl;
 						scriptstream << "local idletime = " << idleTime << std::endl;
 						scriptstream << "local idleinterval = " << idleInterval << std::endl;
 
@@ -1618,7 +1673,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 								<< ", subType = " << iit->subType
 								<< ", buy = " << iit->buyPrice
 								<< ", sell = " << iit->sellPrice
-								<< ", name = '" << iit->name << "'}";
+								<< ", name = " << ScriptEnviroment::quoteString(iit->name) << "}";
 
 							++n;
 							if(n != response->prop.itemList.size())
@@ -1630,16 +1685,17 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << "topic = " << npcState->topic << ',' << std::endl;
 						scriptstream << "itemid = " << npcState->itemId << ',' << std::endl;
 						scriptstream << "subtype = " << npcState->subType << ',' << std::endl;
-						scriptstream << "ignore = " << npcState->ignore << ',' << std::endl;
+						scriptstream << "ignore = " << (npcState->ignore ? "true" : "false") << ',' << std::endl;
 						scriptstream << "ignorecapacity = ignore," << std::endl;
 						scriptstream << "ignoreequipped = ignore," << std::endl;
-						scriptstream << "inbackpacks = " << npcState->inBackpacks << ',' << std::endl;
+						scriptstream << "inbackpacks = " << (npcState->inBackpacks ? "true" : "false") << ',' << std::endl;
 						scriptstream << "amount = " << npcState->amount << ',' << std::endl;
 						scriptstream << "price = " << npcState->price << ',' << std::endl;
 						scriptstream << "level = " << npcState->level << ',' << std::endl;
-						scriptstream << "spellname = \"" << npcState->spellName << "\"" << ',' << std::endl;
-						scriptstream << "listname = \"" << npcState->listName << "\"" << ',' << std::endl;
-						scriptstream << "listpname = \"" << npcState->listPluralName << "\"" << ',' << std::endl;
+						scriptstream << "spellname = " << ScriptEnviroment::quoteString(npcState->spellName) << ',' << std::endl;
+						scriptstream << "listname = " << ScriptEnviroment::quoteString(npcState->listName) << ',' << std::endl;
+						scriptstream << "listpname = " << ScriptEnviroment::quoteString(npcState->listPluralName) << ',' << std::endl;
+						scriptstream << "isidle = " << (npcState->isIdle ? "true" : "false") << ',' << std::endl;
 
 						scriptstream << "n1 = " << npcState->scriptVars.n1 << ',' << std::endl;
 						scriptstream << "n2 = " << npcState->scriptVars.n2 << ',' << std::endl;
@@ -1649,17 +1705,17 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 						scriptstream << "b2 = " << (npcState->scriptVars.b2 ? "true" : "false") << ',' << std::endl;
 						scriptstream << "b3 = " << (npcState->scriptVars.b3 ? "true" : "false") << ',' << std::endl;
 
-						scriptstream << "s1 = \"" << npcState->scriptVars.s1 << "\"" << ',' << std::endl;
-						scriptstream << "s2 = \"" << npcState->scriptVars.s2 << "\"" << ',' << std::endl;
-						scriptstream << "s3 = \"" << npcState->scriptVars.s3 << "\"" << std::endl;
+						scriptstream << "s1 = " << ScriptEnviroment::quoteString(npcState->scriptVars.s1) << ',' << std::endl;
+						scriptstream << "s2 = " << ScriptEnviroment::quoteString(npcState->scriptVars.s2) << ',' << std::endl;
+						scriptstream << "s3 = " << ScriptEnviroment::quoteString(npcState->scriptVars.s3) << std::endl;
 						scriptstream << "}" << std::endl;
 
 						scriptstream << it->strValue;
-						if(interface.loadBuffer(scriptstream.str(), this))
+						if(interface.executeBuffer(scriptstream.str(), this) != -1)
 						{
-							lua_State* L = interface.getState();
-							lua_getglobal(L, "_state");
-							NpcScript::popState(L, npcState);
+							readNpcState(interface.getState(), npcState);
+							if(capAmount)
+								npcState->amount = std::min(npcState->amount, 100);
 						}
 
 						interface.releaseEnv();
@@ -1731,9 +1787,7 @@ void Npc::executeResponse(Player* player, NpcState* npcState, const NpcResponse*
 					NpcScript::pushState(L, npcState);
 					lua_setglobal(L, "_state");
 					m_interface->callFunction(paramCount);
-					lua_getglobal(L, "_state");
-
-					NpcScript::popState(L, npcState);
+					readNpcState(L, npcState);
 					if(prevNpc)
 					{
 						env->setRealPos(prevNpc->getPosition());
@@ -1965,6 +2019,12 @@ const NpcResponse* Npc::getResponse(const ResponseList& list, const Player* play
 	NpcResponse* response = NULL;
 	for(ResponseList::const_iterator it = list.begin(); it != list.end(); ++it)
 	{
+		//an event (exactMatch, the event name as text) is answered only by event responses,
+		//and what a player says only by the others: "onThink" would match the keyword "on"
+		//on every think, and saying "onplayerenter" would run that event's response
+		if(((*it)->getInteractType() == INTERACT_EVENT) != exactMatch)
+			continue;
+
 		int32_t matchCount = 0;
 		if((*it)->getParams() != RESPOND_DEFAULT)
 		{
@@ -2059,7 +2119,7 @@ const NpcResponse* Npc::getResponse(const ResponseList& list, const Player* play
 
 			if(hasBitSet(RESPOND_LOWMONEY, params))
 			{
-				if(g_game.getMoney(player) >= (uint64_t)(npcState->price * npcState->amount))
+				if(g_game.getMoney(player) >= (uint64_t)((int64_t)npcState->price * npcState->amount))
 					continue;
 
 				++matchCount;
@@ -2370,7 +2430,7 @@ std::string Npc::formatResponse(Creature* creature, const NpcState* npcState, co
 	std::string responseString = response->getText();
 
 	std::stringstream ss;
-	ss << npcState->price * npcState->amount;
+	ss << (int64_t)npcState->price * npcState->amount;
 	replaceString(responseString, "|PRICE|", ss.str());
 
 	ss.str("");
@@ -2660,7 +2720,7 @@ int32_t NpcScript::luaSetNpcState(lua_State* L)
 	Npc* npc = env->getNpc();
 
 	const Player* player = env->getPlayerByUID(popNumber(L));
-	if(player && npc)
+	if(player && npc && lua_gettop(L) > 0 && lua_istable(L, -1))
 	{
 		NpcState* tmp = npc->getState(player);
 		NpcScript::popState(L, tmp);
@@ -2690,9 +2750,9 @@ void NpcScript::pushState(lua_State* L, NpcState* state)
 	setField(L, "listpname", state->listPluralName);
 	setFieldBool(L, "isidle", state->isIdle);
 
-	setField(L, "n1", state->scriptVars.n1);
-	setField(L, "n2", state->scriptVars.n2);
-	setField(L, "n3", state->scriptVars.n3);
+	setFieldFloat(L, "n1", (double)state->scriptVars.n1);
+	setFieldFloat(L, "n2", (double)state->scriptVars.n2);
+	setFieldFloat(L, "n3", (double)state->scriptVars.n3);
 
 	setFieldBool(L, "b1", state->scriptVars.b1);
 	setFieldBool(L, "b2", state->scriptVars.b2);
@@ -2725,7 +2785,7 @@ void NpcScript::popState(lua_State* L, NpcState* &state)
 
 	state->scriptVars.b1 = getFieldBool(L, "b1");
 	state->scriptVars.b2 = getFieldBool(L, "b2");
-	state->scriptVars.n3 = getFieldBool(L, "b3");
+	state->scriptVars.b3 = getFieldBool(L, "b3");
 
 	state->scriptVars.s1 = getFieldString(L, "s1");
 	state->scriptVars.s2 = getFieldString(L, "s2");
@@ -2755,6 +2815,18 @@ int32_t NpcScript::luaOpenShopWindow(lua_State* L)
 		lua_pop(L, 1);
 	else
 		buyCallback = popCallback(L);
+
+	//the callbacks are called later in the state of the NPC scripts; a script action of
+	//an XML NPC runs in a temporary state, so its references would name other functions
+	//(a coroutine has its own lua_State but shares the registry, so compare those)
+	if((buyCallback != -1 || sellCallback != -1) && lua_topointer(L, LUA_REGISTRYINDEX)
+		!= lua_topointer(npc->getInterface()->getState(), LUA_REGISTRYINDEX))
+	{
+		error(__FUNCTION__, "callbacks can only be passed from the NPC's Lua script.");
+		luaL_unref(L, LUA_REGISTRYINDEX, buyCallback);
+		luaL_unref(L, LUA_REGISTRYINDEX, sellCallback);
+		buyCallback = sellCallback = -1;
+	}
 
 	if(!lua_istable(L, -1))
 	{
