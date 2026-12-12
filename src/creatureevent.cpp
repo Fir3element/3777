@@ -1847,7 +1847,7 @@ uint32_t CreatureEvent::executeExtendedOpcode(Creature* creature, uint8_t opcode
 			std::stringstream scriptstream;
 			scriptstream << "local cid = " << env->addThing(creature) << std::endl;
 			scriptstream << "local opcode = " << (int)opcode << std::endl;
-			scriptstream << "local buffer = " << buffer.c_str() << std::endl;
+			scriptstream << "local buffer = " << ScriptEnviroment::quoteString(buffer) << std::endl;
 
 			scriptstream << m_scriptData;
 			bool result = m_interface->executeBuffer(scriptstream.str()) != 0;
