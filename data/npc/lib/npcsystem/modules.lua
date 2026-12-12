@@ -1221,6 +1221,13 @@ if(Modules == nil) then
 			subType = -1
 		end
 
+		-- doPlayerAddMoney pays 0 to 4294967295 at once: check before the items are removed
+		local total = amount * self.npcHandler.shopItems[itemid].sellPrice
+		if(total < 0 or total > 4294967295) then
+			doPlayerSendDefaultCancel(cid, RETURNVALUE_NOTPOSSIBLE)
+			return false
+		end
+
 		if(doPlayerRemoveItem(cid, itemid, amount, subType, ignoreEquipped)) then
 			local msg = self.npcHandler:getMessage(MESSAGE_SOLD)
 			msg = self.npcHandler:parseMessage(msg, parseInfo)

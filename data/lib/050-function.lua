@@ -62,7 +62,8 @@ function doPlayerBuyItemContainer(cid, containerid, itemid, count, cost, charges
 end
 
 function doPlayerSellItem(cid, itemid, count, cost)
-	if(not doPlayerTakeItem(cid, itemid, count)) then
+	-- doPlayerAddMoney pays 0 to 4294967295 at once: check before the items are taken
+	if(cost < 0 or cost > 4294967295 or not doPlayerTakeItem(cid, itemid, count)) then
 		return false
 	end
 

@@ -5367,7 +5367,9 @@ int32_t LuaInterface::luaDoPlayerAddMoney(lua_State* L)
 	ScriptEnviroment* env = getEnv();
 	if(Player* player = env->getPlayerByUID(popNumber(L)))
 	{
-		if(money >= 0)
+		//at most 2^32 - 1 at once: above it the coins are created by the million, most
+		//of them on the player's tile
+		if(money >= 0 && money <= (int64_t)0xFFFFFFFF)
 		{
 			g_game.addMoney(player, money);
 			lua_pushboolean(L, true);
