@@ -998,7 +998,7 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 		query_insert.setQuery("INSERT INTO `guild_invites` (`player_id`, `guild_id`) VALUES ");
 		for(InvitedToGuildsList::const_iterator it = player->invitedToGuildsList.begin(); it != player->invitedToGuildsList.end(); ++it)
 		{
-			sprintf(buffer, "%d, %d", player->getGUID(), *it);
+			snprintf(buffer, sizeof(buffer), "%d, %d", player->getGUID(), *it);
 			if(!query_insert.addRow(buffer))
 				return false;
 		}
@@ -1028,9 +1028,9 @@ bool IOLoginData::savePlayer(Player* player, bool preSave/* = true*/, bool shall
 			continue;
 
 		if(!g_config.getBool(ConfigManager::VIPLIST_PER_PLAYER))
-			sprintf(buffer, "%d, %d, %d", player->getAccount(), g_config.getNumber(ConfigManager::WORLD_ID), *it);
+			snprintf(buffer, sizeof(buffer), "%d, %d, %d", player->getAccount(), g_config.getNumber(ConfigManager::WORLD_ID), *it);
 		else
-			sprintf(buffer, "%d, %d", player->getGUID(), *it);
+			snprintf(buffer, sizeof(buffer), "%d, %d", player->getGUID(), *it);
 
 		if(!query_insert.addRow(buffer))
 			return false;

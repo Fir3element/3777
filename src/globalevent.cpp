@@ -320,7 +320,7 @@ int32_t GlobalEvent::executeRecord(uint32_t current, uint32_t old, Player* playe
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[125];
-			sprintf(desc, "%s - %i to %i (%s)", getName().c_str(), old, current, player->getName().c_str());
+			snprintf(desc, sizeof(desc), "%s - %i to %i (%s)", getName().c_str(), old, current, player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 

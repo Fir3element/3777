@@ -428,7 +428,7 @@ int32_t TalkAction::executeSay(Creature* creature, const std::string& words, std
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[125];
-			sprintf(desc, "%s - %s- %s", creature->getName().c_str(), words.c_str(), param.c_str());
+			snprintf(desc, sizeof(desc), "%s - %s- %s", creature->getName().c_str(), words.c_str(), param.c_str());
 			env->setEvent(desc);
 			#endif
 
@@ -506,7 +506,7 @@ bool TalkAction::houseBuy(Creature* creature, const std::string&, const std::str
 		if(accountHouses > 0 && Houses::getInstance()->getHousesCount(player->getAccount()) >= accountHouses)
 		{
 			char buffer[80];
-			sprintf(buffer, "You may own only %d house%s per account.", accountHouses, (accountHouses != 1 ? "s" : ""));
+			snprintf(buffer, sizeof(buffer), "You may own only %d house%s per account.", accountHouses, (accountHouses != 1 ? "s" : ""));
 
 			player->sendCancel(buffer);
 			g_game.addMagicEffect(player->getPosition(), MAGIC_EFFECT_POFF);
@@ -524,7 +524,7 @@ bool TalkAction::houseBuy(Creature* creature, const std::string&, const std::str
 		if(player->getLevel() < levelToBuyHouse)
 		{
 			char buffer[90];
-			sprintf(buffer, "You have to be at least Level %d to purchase a house.", levelToBuyHouse);
+			snprintf(buffer, sizeof(buffer), "You have to be at least Level %d to purchase a house.", levelToBuyHouse);
 			player->sendCancel(buffer);
 			g_game.addMagicEffect(player->getPosition(), MAGIC_EFFECT_POFF);
 			return false;
@@ -632,7 +632,7 @@ bool TalkAction::houseSell(Creature* creature, const std::string&, const std::st
 		if(housesPerAccount > 0 && Houses::getInstance()->getHousesCount(tradePartner->getAccount()) >= housesPerAccount)
 		{
 			char buffer[100];
-			sprintf(buffer, "Trade player has reached limit of %d house%s per account.", housesPerAccount, (housesPerAccount != 1 ? "s" : ""));
+			snprintf(buffer, sizeof(buffer), "Trade player has reached limit of %d house%s per account.", housesPerAccount, (housesPerAccount != 1 ? "s" : ""));
 
 			player->sendCancel(buffer);
 			g_game.addMagicEffect(player->getPosition(), MAGIC_EFFECT_POFF);
@@ -650,7 +650,7 @@ bool TalkAction::houseSell(Creature* creature, const std::string&, const std::st
 		if(tradePartner->getLevel() < levelToBuyHouse)
 		{
 			char buffer[100];
-			sprintf(buffer, "Trade player has to be at least Level %d to buy house.", levelToBuyHouse);
+			snprintf(buffer, sizeof(buffer), "Trade player has to be at least Level %d to buy house.", levelToBuyHouse);
 
 			player->sendCancel(buffer);
 			g_game.addMagicEffect(player->getPosition(), MAGIC_EFFECT_POFF);
@@ -814,7 +814,7 @@ bool TalkAction::guildJoin(Creature* creature, const std::string&, const std::st
 				player->sendTextMessage(MSG_INFO_DESCR, "You have joined the guild.");
 
 				char buffer[80];
-				sprintf(buffer, "%s has joined the guild.", player->getName().c_str());
+				snprintf(buffer, sizeof(buffer), "%s has joined the guild.", player->getName().c_str());
 				if(ChatChannel* guildChannel = g_chat.getChannel(player, 0x00))
 					guildChannel->talk(player, SPEAK_CHANNEL_RA, buffer);
 			}

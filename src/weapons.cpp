@@ -492,7 +492,7 @@ bool Weapon::executeUseWeapon(Player* player, const LuaVariant& var) const
 		{
 			#ifdef __DEBUG_LUASCRIPTS__
 			char desc[60];
-			sprintf(desc, "onUseWeapon - %s", player->getName().c_str());
+			snprintf(desc, sizeof(desc), "onUseWeapon - %s", player->getName().c_str());
 			env->setEvent(desc);
 			#endif
 

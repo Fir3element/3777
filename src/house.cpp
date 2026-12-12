@@ -167,10 +167,10 @@ void House::updateDoorDescription(std::string _name/* = ""*/)
 		else if(_name.empty())
 			IOLoginData::getInstance()->getNameByGuid(owner, _name);
 
-		sprintf(houseDescription, "It belongs to %s '%s'. %s owns this %s.", tmp.c_str(), name.c_str(), _name.c_str(), tmp.c_str());
+		snprintf(houseDescription, sizeof(houseDescription), "It belongs to %s '%s'. %s owns this %s.", tmp.c_str(), name.c_str(), _name.c_str(), tmp.c_str());
 	}
 	else
-		sprintf(houseDescription, "It belongs to %s '%s'. Nobody owns this %s. It costs %d gold coins.", tmp.c_str(), name.c_str(), tmp.c_str(), price);
+		snprintf(houseDescription, sizeof(houseDescription), "It belongs to %s '%s'. Nobody owns this %s. It costs %d gold coins.", tmp.c_str(), name.c_str(), tmp.c_str(), price);
 
 	for(HouseDoorList::iterator it = doorList.begin(); it != doorList.end(); ++it)
 		(*it)->setSpecialDescription(houseDescription);
@@ -411,7 +411,7 @@ TransferItem* TransferItem::createTransferItem(House* house)
 	transferItem->setID(ITEM_HOUSE_TRANSFER);
 
 	char buffer[150];
-	sprintf(buffer, "It is a %s transfer document for '%s'.", house->isGuild() ? "guild hall" : "house", house->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "It is a %s transfer document for '%s'.", house->isGuild() ? "guild hall" : "house", house->getName().c_str());
 	transferItem->setSpecialDescription(buffer);
 
 	transferItem->setSubType(1);

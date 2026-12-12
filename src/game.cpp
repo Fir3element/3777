@@ -3116,7 +3116,7 @@ bool Game::internalStartTrade(Player* player, Player* tradePartner, Item* tradeI
 	if(tradePartner->tradeState == TRADE_NONE)
 	{
 		char buffer[100];
-		sprintf(buffer, "%s wants to trade with you", player->getName().c_str());
+		snprintf(buffer, sizeof(buffer), "%s wants to trade with you", player->getName().c_str());
 		tradePartner->sendTextMessage(MSG_INFO_DESCR, buffer);
 
 		tradePartner->tradeState = TRADE_ACKNOWLEDGE;
@@ -3875,7 +3875,7 @@ bool Game::playerSay(uint32_t playerId, uint16_t channelId, SpeakClasses type, c
 	if(muted && mute)
 	{
 		char buffer[75];
-		sprintf(buffer, "You are still muted for %d seconds.", muted);
+		snprintf(buffer, sizeof(buffer), "You are still muted for %d seconds.", muted);
 		player->sendTextMessage(MSG_STATUS_SMALL, buffer);
 		return false;
 	}
@@ -4030,9 +4030,9 @@ bool Game::playerSpeakTo(Player* player, SpeakClasses type, const std::string& r
 	{
 		char buffer[70];
 		if(!canSee)
-			sprintf(buffer, "A player with this name is not online.");
+			snprintf(buffer, sizeof(buffer), "A player with this name is not online.");
 		else
-			sprintf(buffer, "Sorry, %s is currently ignoring private messages.", toPlayer->getName().c_str());
+			snprintf(buffer, sizeof(buffer), "Sorry, %s is currently ignoring private messages.", toPlayer->getName().c_str());
 
 		player->sendTextMessage(MSG_STATUS_SMALL, buffer);
 		return false;
@@ -4050,7 +4050,7 @@ bool Game::playerSpeakTo(Player* player, SpeakClasses type, const std::string& r
 	}
 
 	char buffer[80];
-	sprintf(buffer, "Message sent to %s.", toPlayer->getName().c_str());
+	snprintf(buffer, sizeof(buffer), "Message sent to %s.", toPlayer->getName().c_str());
 	player->sendTextMessage(MSG_STATUS_SMALL, buffer);
 	return true;
 }
@@ -4519,7 +4519,7 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 			(g_config.getBool(ConfigManager::SHOW_HEALING_DAMAGE_MONSTER) || !target->getMonster()))
 		{
 			char buffer[20];
-			sprintf(buffer, "+%d", healthChange);
+			snprintf(buffer, sizeof(buffer), "+%d", healthChange);
 
 			const SpectatorVec& list = getSpectators(targetPos);
 			if(combatType != COMBAT_HEALING)
@@ -4559,7 +4559,7 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 
 					target->drainMana(attacker, combatType, manaDamage);
 					char buffer[20];
-					sprintf(buffer, "%d", manaDamage);
+					snprintf(buffer, sizeof(buffer), "%d", manaDamage);
 
 					addMagicEffect(list, targetPos, MAGIC_EFFECT_LOSE_ENERGY);
 					addAnimatedText(list, targetPos, COLOR_BLUE, buffer);
@@ -4703,7 +4703,7 @@ bool Game::combatChangeHealth(CombatType_t combatType, Creature* attacker, Creat
 				if(textColor < COLOR_NONE && magicEffect < MAGIC_EFFECT_NONE)
 				{
 					char buffer[20];
-					sprintf(buffer, "%d", damage);
+					snprintf(buffer, sizeof(buffer), "%d", damage);
 
 					addMagicEffect(list, targetPos, magicEffect);
 					addAnimatedText(list, targetPos, textColor, buffer);
@@ -4736,7 +4736,7 @@ bool Game::combatChangeMana(Creature* attacker, Creature* target, int32_t manaCh
 			(g_config.getBool(ConfigManager::SHOW_HEALING_DAMAGE_MONSTER) || !target->getMonster()))
 		{
 			char buffer[20];
-			sprintf(buffer, "+%d", manaChange);
+			snprintf(buffer, sizeof(buffer), "+%d", manaChange);
 
 			const SpectatorVec& list = getSpectators(targetPos);
 			addAnimatedText(list, targetPos, g_config.getNumber(ConfigManager::MANA_HEALING_COLOR), buffer);
@@ -4774,7 +4774,7 @@ bool Game::combatChangeMana(Creature* attacker, Creature* target, int32_t manaCh
 
 			target->drainMana(attacker, COMBAT_MANADRAIN, manaLoss);
 			char buffer[20];
-			sprintf(buffer, "%d", manaLoss);
+			snprintf(buffer, sizeof(buffer), "%d", manaLoss);
 
 			addAnimatedText(list, targetPos, COLOR_BLUE, buffer);
 		}
@@ -5123,7 +5123,7 @@ bool Game::playerInviteToParty(uint32_t playerId, uint32_t invitedId)
 	if(invitedPlayer->getParty())
 	{
 		char buffer[90];
-		sprintf(buffer, "%s is already in a party.", invitedPlayer->getName().c_str());
+		snprintf(buffer, sizeof(buffer), "%s is already in a party.", invitedPlayer->getName().c_str());
 		player->sendTextMessage(MSG_INFO_DESCR, buffer);
 		return false;
 	}
@@ -5308,7 +5308,7 @@ bool Game::playerViolationWindow(uint32_t playerId, std::string name, uint8_t re
 	if(comment.size() > commentSize)
 	{
 		char buffer[90];
-		sprintf(buffer, "The comment may not exceed limit of %d characters.", commentSize);
+		snprintf(buffer, sizeof(buffer), "The comment may not exceed limit of %d characters.", commentSize);
 
 		player->sendCancel(buffer);
 		return false;
@@ -5543,7 +5543,7 @@ bool Game::playerViolationWindow(uint32_t playerId, std::string name, uint8_t re
 	else if(kickAction > NONE)
 	{
 		char buffer[30];
-		sprintf(buffer, "You have been %s.", (kickAction > KICK ? "banished" : "namelocked"));
+		snprintf(buffer, sizeof(buffer), "You have been %s.", (kickAction > KICK ? "banished" : "namelocked"));
 		target->sendTextMessage(MSG_INFO_DESCR, buffer);
 
 		addMagicEffect(target->getPosition(), MAGIC_EFFECT_WRAPS_GREEN);

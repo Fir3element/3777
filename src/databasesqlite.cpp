@@ -183,7 +183,7 @@ std::string DatabaseSQLite::escapeBlob(const char* s, uint32_t length)
 	char* hex = new char[2 + 1]; //need one extra byte for null-character
 	for(uint32_t i = 0; i < length; i++)
 	{
-		sprintf(hex, "%02x", ((uint8_t)s[i]));
+		snprintf(hex, 2 + 1, "%02x", ((uint8_t)s[i]));
 		buf += hex;
 	}
 

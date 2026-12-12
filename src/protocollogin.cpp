@@ -194,7 +194,7 @@ bool ProtocolLogin::parseFirstPacket(NetworkMessage& msg)
 		output->put<char>(0x14);
 
 		char motd[1300];
-		sprintf(motd, "%d\n%s", g_game.getMotdId(), g_config.getString(ConfigManager::MOTD).c_str());
+		snprintf(motd, sizeof(motd), "%d\n%s", g_game.getMotdId(), g_config.getString(ConfigManager::MOTD).c_str());
 		output->putString(motd);
 
 		uint32_t serverIp = serverIps.front().first;
