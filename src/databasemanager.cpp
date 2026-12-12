@@ -1135,7 +1135,7 @@ void DatabaseManager::registerDatabaseConfig(std::string config, std::string val
 
 //hashes the plain passwords and recovery keys of every account with the encryption set in
 //config.lua, on the first start with it; the key "0" means no recovery key and is kept
-static void hashAccounts()
+static bool hashAccounts()
 {
 	Database* db = Database::getInstance();
 	//the digests take up to 128 characters (SHA512)
@@ -1144,9 +1144,13 @@ static void hashAccounts()
 
 	DBResult* result = db->storeQuery("SELECT `id`, `password`, `key` FROM `accounts`;");
 	if(!result)
-		return;
+		return true;
 
-	do
+	//all accounts or none: after a partial conversion the next start would hash the
+	//converted ones twice
+	DBTransaction transaction(db);
+	bool success = transaction.begin();
+	while(success)
 	{
 		std::string password = result->getDataString("password"), key = result->getDataString("key");
 		_encrypt(password, false);
@@ -1160,10 +1164,17 @@ static void hashAccounts()
 		}
 
 		query << " WHERE `id` = " << result->getDataInt("id") << ";";
-		db->query(query.str());
+		success = db->query(query.str());
+		if(!result->next())
+			break;
 	}
-	while(result->next());
+
 	result->free();
+	if(success && transaction.commit())
+		return true;
+
+	std::clog << "> ERROR: Could not hash the passwords of the accounts, the encryption is left unchanged." << std::endl;
+	return false;
 }
 
 void DatabaseManager::checkEncryption()
@@ -1187,7 +1198,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					hashAccounts();
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption updated to MD5." << std::endl;
@@ -1202,7 +1214,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					hashAccounts();
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA1." << std::endl;
@@ -1217,7 +1230,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					hashAccounts();
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA256." << std::endl;
@@ -1232,7 +1246,8 @@ void DatabaseManager::checkEncryption()
 						return;
 					}
 
-					hashAccounts();
+					if(!hashAccounts())
+						return;
 
 					registerDatabaseConfig("encryption", (int32_t)newValue);
 					std::clog << "> Encryption set to SHA512." << std::endl;
