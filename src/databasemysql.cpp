@@ -210,7 +210,8 @@ DBResult* DatabaseMySQL::storeQuery(const std::string &query)
 
 std::string DatabaseMySQL::escapeBlob(const char* s, uint32_t length)
 {
-	if(*s == '\0')
+	//binary data: a zero byte may come first
+	if(!length)
 		return "''";
 
 	char* output = new char[length * 2 + 1];
