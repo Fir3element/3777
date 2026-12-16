@@ -1883,7 +1883,7 @@ void Player::addManaSpent(uint64_t amount, bool useMultiplier/* = true*/)
 		return;
 
 	uint64_t currReqMana = vocation->getReqMana(magLevel), nextReqMana = vocation->getReqMana(magLevel + 1);
-	if(currReqMana > nextReqMana) //player has reached max magic level
+	if(!nextReqMana || currReqMana > nextReqMana) //player has reached max magic level (0: needs more mana than fits in 64 bits)
 		return;
 
 	if(useMultiplier)
@@ -1907,7 +1907,7 @@ void Player::addManaSpent(uint64_t amount, bool useMultiplier/* = true*/)
 
 		currReqMana = nextReqMana;
 		nextReqMana = vocation->getReqMana(magLevel + 1);
-		if(currReqMana > nextReqMana)
+		if(!nextReqMana || currReqMana > nextReqMana)
 		{
 			amount = 0;
 			break;

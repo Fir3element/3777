@@ -519,10 +519,16 @@ uint32_t Vocation::getReqSkillTries(int32_t skill, int32_t level)
 
 uint64_t Vocation::getReqMana(uint32_t magLevel)
 {
-	cacheMap::iterator it = cacheMana.find(magLevel);
+	if(!magLevel)
+		return 0;
+
+	std::map<uint32_t, uint64_t>::iterator it = cacheMana.find(magLevel);
 	if(it != cacheMana.end())
 		return it->second;
 
-	cacheMana[magLevel] = (uint64_t)(1600 * std::pow(formulaMultipliers[MULTIPLIER_MANA], (float)(magLevel - 1)));
+	//mana is 64-bit: a level that would need more cannot be reached, 0 says so
+	//(casting a larger float to uint64_t is undefined behaviour)
+	float mana = 1600 * std::pow(formulaMultipliers[MULTIPLIER_MANA], (float)(magLevel - 1));
+	cacheMana[magLevel] = (mana >= 0 && mana < 18446744073709551616.f) ? (uint64_t)mana : 0;
 	return cacheMana[magLevel];
 }

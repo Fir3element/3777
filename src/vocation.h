@@ -113,7 +113,7 @@ class Vocation
 	private:
 		typedef std::map<uint32_t, uint32_t> cacheMap;
 		cacheMap cacheSkill[SKILL_LAST + 1];
-		cacheMap cacheMana;
+		std::map<uint32_t, uint64_t> cacheMana;
 
 		bool attackable, needPremium;
 		int32_t lessLoss, capGain;
