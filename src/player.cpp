@@ -2288,7 +2288,7 @@ bool Player::onDeath()
 		double percent = 1. - ((double)(experience - lossExperience) / experience);
 
 		//Magic level loss
-		uint32_t sumMana = 0;
+		uint64_t sumMana = 0;
 		uint64_t lostMana = 0;
 		for(uint32_t i = 1; i <= magLevel; ++i)
 			sumMana += vocation->getReqMana(i);
@@ -2302,7 +2302,7 @@ bool Player::onDeath()
 			magLevel--;
 		}
 
-		manaSpent -= std::max((int32_t)0, (int32_t)lostMana);
+		manaSpent -= std::min(lostMana, manaSpent);
 		uint64_t nextReqMana = vocation->getReqMana(magLevel + 1);
 		if(nextReqMana > vocation->getReqMana(magLevel))
 			magLevelPercent = Player::getPercentLevel(manaSpent, nextReqMana);
