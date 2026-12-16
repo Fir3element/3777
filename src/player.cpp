@@ -1883,7 +1883,7 @@ void Player::addManaSpent(uint64_t amount, bool useMultiplier/* = true*/)
 		return;
 
 	uint64_t currReqMana = vocation->getReqMana(magLevel), nextReqMana = vocation->getReqMana(magLevel + 1);
-	if(currReqMana > nextReqMana) //player has reached max magic level
+	if(!nextReqMana || currReqMana > nextReqMana) //player has reached max magic level (0: needs more mana than fits in 64 bits)
 		return;
 
 	if(useMultiplier)
@@ -1907,7 +1907,7 @@ void Player::addManaSpent(uint64_t amount, bool useMultiplier/* = true*/)
 
 		currReqMana = nextReqMana;
 		nextReqMana = vocation->getReqMana(magLevel + 1);
-		if(currReqMana > nextReqMana)
+		if(!nextReqMana || currReqMana > nextReqMana)
 		{
 			amount = 0;
 			break;
@@ -2288,7 +2288,7 @@ bool Player::onDeath()
 		double percent = 1. - ((double)(experience - lossExperience) / experience);
 
 		//Magic level loss
-		uint32_t sumMana = 0;
+		uint64_t sumMana = 0;
 		uint64_t lostMana = 0;
 		for(uint32_t i = 1; i <= magLevel; ++i)
 			sumMana += vocation->getReqMana(i);
@@ -2302,7 +2302,7 @@ bool Player::onDeath()
 			magLevel--;
 		}
 
-		manaSpent -= std::max((int32_t)0, (int32_t)lostMana);
+		manaSpent -= std::min(lostMana, manaSpent);
 		uint64_t nextReqMana = vocation->getReqMana(magLevel + 1);
 		if(nextReqMana > vocation->getReqMana(magLevel))
 			magLevelPercent = Player::getPercentLevel(manaSpent, nextReqMana);
